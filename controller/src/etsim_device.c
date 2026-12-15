@@ -613,13 +613,18 @@ pbio_error_t hub_button_is_pressed(hub_button_t *pressed)
 
 pbio_error_t hub_imu_init(void) { return PBIO_SUCCESS; }
 
+/*
+ * 加速度 [mm/s^2]。実機（spike-rt の hub_imu_get_acceleration = pbio）と公式の spikeapi
+ * （IMU::getAcceleration の説明）は mm/s^2 を返す。実機のログでも静止時の z は約 9,910。
+ * パケットは m/s^2 で運ぶので、ここで 1000 倍する。
+ */
 void hub_imu_get_acceleration(float accel[3])
 {
     etsim_sensor_packet_t s;
     etsim_get_sensors(&s);
-    accel[0] = s.accel_mss[0];
-    accel[1] = s.accel_mss[1];
-    accel[2] = s.accel_mss[2];
+    accel[0] = s.accel_mss[0] * 1000.0f;
+    accel[1] = s.accel_mss[1] * 1000.0f;
+    accel[2] = s.accel_mss[2] * 1000.0f;
 }
 
 void hub_imu_get_angular_velocity(float angv[3])
