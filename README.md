@@ -30,17 +30,19 @@ TOPPERS/ASP3 のサービスコールだけです。シミュレータとの通�
 の 1 か所だけです。起動すると最初の行に出ます。
 
 ```
-[Etsim] EtroboUnitySim 0.9.0 (c35ba3d+)  Unity 2022.3.41f1
+[Etsim] EtroboUnitySim 0.11.0 (e2b9e4b+)  Unity 2022.3.41f1
 ```
 
 括弧の中は最後のコミットで、`+` は「コミットより新しいファイルがある」＝
-手元の変更を入れたまま走らせた、という印です（更新時刻で見ているだけなので
-触っただけでも付きます）。自己テストの 1 行目と HUD の見出しにも出ます。
+手元の変更を入れたまま走らせた、という印です。見ているのは
+`unity/EtroboSim/Assets` と `course/` の中の `*.cs` / `*.json` の更新時刻だけです
+（触っただけでも付きます。`controller/` の C コードや `tools/`、`.etmesh` を
+直しても付きません）。自己テストの冒頭と HUD の見出しにも出ます。
 
 **走りや判定が変わる修正をしたら版数を上げ、同じ名前で git tag を打ちます。**
 
 ```bash
-git tag v0.9.0
+git tag v0.11.0
 ```
 
 ログや録画がどの版で採られたものかを後から突き合わせるためです。静止摩擦・
@@ -58,10 +60,12 @@ git tag v0.9.0
 | | バージョン | 備考 |
 |---|---|---|
 | Unity | 2022.3 LTS | 2021.3 でも動くが 2022.3 で確認 |
-| Visual Studio | 2022 以降 (C++ デスクトップ開発) | CMake は VS 同梱のものを自動で使う |
-| Python | 3.8 以上 | コース変換とヘッドレス版シミュレータ用。無くても本体は動く |
+| Visual Studio | 2022 以降 (C++ デスクトップ開発) | `build.ps1` は PATH にある cmake を使い、無ければ VS 同梱のものを使う（手で `cmake` を打つときは PATH に要る） |
+| Python | 3.8 以上 | コース変換とヘッドレス版シミュレータ用。無くても本体は動く。PDF を扱うツール（`pdf_to_course.py`・`preview_course.py`・`make_setup_pdf.py`）は `pip install pymupdf`、動画をまとめる `make_video.py` は `pip install pillow` と PATH の通った ffmpeg が要る |
 
-外部の Unity パッケージ・3D アセットは使いません。コースも走行体も寸法から生成します。
+外部の Unity パッケージは使いません。コースと物理（当たり判定）は寸法から生成します。
+走行体の**見た目**だけは、公式の組立図（LDraw）から `tools/ldraw_to_mesh.py` で作ったメッシュ
+（`.etmesh`）を読み込みます（無ければ箱で描きます。「走行体の見た目」の節）。
 
 ---
 
@@ -73,22 +77,39 @@ git tag v0.9.0
 2. `Assets/Scenes/SimMain.unity` を開く
 3. 再生ボタンを押す
 
+（メニュー「ETロボコン/シミュレータを再生」なら、2 と 3 をまとめてやります。）
+
 コース・走行体・カメラ・HUD はすべて再生時に生成されるので、シーンには
 `SimBootstrap` が 1 個置いてあるだけです。既定は **2026 年度の公式競技コース (L 側)**
-です。コースを変えるときは `SimBootstrap` の **Course File** を書き換えます。
+です。コースを変えるときは `SimBootstrap` の **Course File** を書き換えるか、起動引数
+`-etsimCourse <ファイル名>` で渡します。
 
 | Course File | 内容 |
 |---|---|
-| `etrobo_2026_L.json` | 2026 公式競技コース L 側（既定） |
-| `etrobo_2026_R.json` | 同 R 側 |
+| `etrobo_2026_L.json` | 2026 公式競技コース L 側（既定）。**難所（ボトル・ゲート）は入っていない** |
+| `etrobo_2026_R.json` | 同 R 側（難所なし） |
+| `etrobo_2026_L_nansyo.json` | L 側に難所（キャリーボトル・力士ボトル・ゲート 3 つ）を置いたもの。**難所を試すときはこちら** |
+| `etrobo_2026_R_nansyo.json` | 同 R 側 |
+| `etrobo_2026.json` | 公式 PDF から変換しただけの L/R 両側（スタート姿勢・ゲート・難所なし。上の 4 つの元） |
 | `practice_oval.json` | 立ち上げ確認用の単純な周回コース |
 | `etrobo_practice_full.json` | 難所を並べた練習コース（寸法は暫定） |
+
+「既定」はシーン（`SimMain.unity`）に保存された値です。`SimBootstrap` のコード上の既定は
+`practice_oval.json` なので、メニュー「ETロボコン/シミュレータシーンを作り直す」でシーンを
+作り直すと既定は `practice_oval.json` に戻ります。
+
+走行体のパラメータも同じく **Robot Spec File**（既定 `robot_rehacks_2026.json`）か
+起動引数 `-etsimRobot <ファイル名>` で選びます。
+
+> コースや走行体の JSON は、`unity/EtroboSim/Assets/StreamingAssets/` にあるものが
+> `course/` より**優先**されます。`course/` を直したら、メニュー
+> 「ETロボコン/コース定義を StreamingAssets へ同期」で写してください（写さないと効きません）。
 
 再生中の操作:
 
 | キー | 動作 |
 |---|---|
-| `Space` | スタートの合図（ハブの中央ボタンとフォースセンサの両方に入る）<br>パネルの `中央ボタン` / `フォース` なら片方だけ押せる |
+| `Space` | スタートの合図（押している間、ハブの中央ボタンとフォースセンサの両方に入る）<br>パネルの `中央ボタン` / `フォース` なら片方だけ、0.4 秒（指で押す長さ）押せる。`中央保持` / `フォース保持` は押しっぱなしにする |
 | `R` | 走行体を**開始位置**へ戻す（ボトルも設定した位置へ立て直す） |
 | `Tab` | 視点モードの切り替え |
 | `F` | 走行体に寄る |
@@ -104,16 +125,23 @@ git tag v0.9.0
 ドラッグやホイールで視点が変わってしまうこともありません。
 
 パネルからできること: コースの L/R 切り替え、スタートの合図、開始位置の変更、
-キャリーボトルの色、ゲートと力士ボトルの配置、難所とフィニッシュの成立判定の確認。
+キャリーボトルの色と位置、ゲートと力士ボトルの配置、ボトル・ゲートを 1 つずつ置く／外す、
+ボトルの立て直し、難所とフィニッシュの成立判定の確認（「難所の配置を走行中に変える」の節）。
 
-視点モードは 4 つあります。現在のモードと操作は HUD に出ます。
+走行タイムの計測は、**パネルの `フォース`**（と起動引数 `-etsimPressForce`）でフォースセンサを
+押した瞬間に始まります（シミュレータには審判がいないので、スタート操作をスタート合図と
+みなします）。`Space`・`フォース保持`・自動スタート（`-etsimAutoStart`）では計測は始まらず、
+スタートゲートを通った時点から計ります。
+
+視点モードは 4 つあります。見出しにいまのモードが出ます。操作の説明は
+パネルの `+ 視点` の節を開くと出ます（既定ではたたんであります）。
 
 | モード | 動き | 操作 |
 |---|---|---|
 | `ORBIT`（既定） | 注視点のまわりを回る | 右ドラッグ: 回転（ヨー・ピッチ）<br>中ドラッグ or Shift+右ドラッグ: 平行移動<br>ホイール: ズーム |
 | `CHASE` | 走行体を追う | 右ドラッグ: 回り込み（走行体基準）<br>ホイール: 距離 |
 | `ONBOARD` | 走行体の視点 | 右ドラッグ: 首振り |
-| `FREE` | 自由飛行 | 右ドラッグ: 向き<br>`WASD`: 前後左右、`Q`/`E`: 上下、`Shift`: 高速 |
+| `FREE` | 自由飛行 | 右ドラッグ: 向き<br>`WASD`: 前後左右、`Q`/`E`: 上下、左 `Shift`: 4 倍速 |
 
 `ORBIT` のピッチは真上（89°）から水平近く（1°）まで連続で変えられます。
 0 を跨がないよう止めてあるのは、上下が反転すると操作できなくなるためです。
@@ -140,51 +168,65 @@ git tag v0.9.0
   `StreamingAssets` と `course/` の**両方**を直すので、次に `course/` から
   コピーしても消えません。start_pose 以外はテキストのまま残します
 - **既定に戻す** — `既定へ`（既定から動かしていると `*` が付きます）
-- **起動時に指定** — `-etsimStart X,Y[,方位]`。方位はコース座標で、0 が +y、90 が -x です
+- **起動時に指定** — `-etsimStart X,Y[,方位]`。座標と方位はコース座標で、方位は
+  0 が +x（右）、90 が +y（奥）です（上から見て反時計回り）
 
 ```bash
-# 土俵の手前に、力士ボトルの方を向けて置く
-"$UNITY" -projectPath unity/EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSceneSetup.OpenAndPlay     -etsimCourse etrobo_2026_L_nansyo.json -etsimStart 1000,1701,180
+# 土俵の手前に、力士ボトルの方を向けて置く（方位 180 = -x 向き）
+"$UNITY" -projectPath unity/EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSceneSetup.OpenAndPlay \
+    -etsimCourse etrobo_2026_L_nansyo.json -etsimStart 1000,1701,180
 ```
 
-自動スタートの「走り出したか」の判定もこの開始位置を基準にするので、
-移動させても `-etsimAutoStart` はそのまま使えます。
+起動引数 `-etsimAutoStart <秒>` を付けると、人がボタンを押さなくても走り出します
+（無人で回す回帰テスト用。既定 0 = 使わない。Inspector の **Auto Start Seconds** と同じ）。
+制御プロセスが接続し、走行体が開始位置にいるのを確かめてから数え始め、指定の秒数がたつと
+中央ボタンとフォースセンサを「0.4 秒押す・0.6 秒離す」を走り出すまで繰り返します。
+「走り出したか」の判定もこの開始位置を基準にするので、開始位置を移動させても
+そのまま使えます。
 
 なお計測ゲートは動きません。スタートラインより先に置くと計測が始まらないので、
 タイムを見たいときはコース既定の位置から走らせてください。
 
 ### 2-2. 制御プロセス側
 
-```bash
+```powershell
 cd controller
 .\build.ps1
 ```
 
-`controller\bin\etrobo_app.exe` ができます。**Unity を再生状態にしてから**実行してください。
+`controller\bin\etrobo_app.exe` ができます（`-Config Debug` でデバッグビルド、`-Clean` で
+作り直し）。**Unity を再生状態にしてから**実行してください。
 
-```bash
+```powershell
 .\bin\etrobo_app.exe
 ```
 
 つながると Unity の HUD が「接続中」になり、`Space` を押すと走り出します。
-Unity を止めると制御プロセスも 3 秒後に自分で終了します。
+Unity を止めると、制御プロセスも 3 秒後（`ETSIM_LOST_TIMEOUT_MS`）に自分で終了します。
+Unity を再生する前に起動した場合は、10 秒（`--timeout-ms`）待ってもつながらなければ終了します。
 
-主なオプション（環境変数でも同じ指定ができます）:
+主なオプション（環境変数でも同じ指定ができます。`-h` / `--help` で一覧が出ます）:
 
 | オプション | 環境変数 | 既定 | 意味 |
 |---|---|---|---|
 | `--host` | `ETSIM_HOST` | 127.0.0.1 | シミュレータのアドレス |
 | `--port` | `ETSIM_PORT` | 54001 | UDP ポート |
-| `--lockstep` | `ETSIM_LOCKSTEP` | off | 決定論モード（後述） |
-| `--step-us` | `ETSIM_STEP_US` | 2000 | ロックステップの 1 ステップ幅 |
-| `--tx-period` | `ETSIM_TX_PERIOD_US` | 2000 | フリーラン時の送信周期 |
+| `--lockstep` | `ETSIM_LOCKSTEP` | 0（使わない） | 決定論モード（後述）。環境変数は `ETSIM_LOCKSTEP=1` で有効（数値として読むので `true` などは無効扱い） |
+| `--step-us` | `ETSIM_STEP_US` | 2000 | ロックステップの 1 ステップ幅 [µs]。Unity の物理の 1 ステップ（2ms）と揃えたまま使う |
+| `--tx-period` | `ETSIM_TX_PERIOD_US` | 2000 | フリーラン時の送信周期 [µs] |
+| `--timeout-ms` | `ETSIM_CONNECT_TIMEOUT_MS` | 10000 | 接続を待つ上限 [ms] |
+| （なし） | `ETSIM_LOST_TIMEOUT_MS` | 3000 | つながった後、シミュレータからの受信がこれだけ途絶えたら終了する [ms]。0 で見張らない |
+
+- `--port` を変えるときは、Unity 側の `SimBootstrap` の **Port** も同じ値にします（起動引数はありません）。
+- 別の PC（や NAT モードの WSL）から `--host` でつなぐときは、`SimBootstrap` の
+  **Allow Remote Controller** を有効にします。既定ではループバック（127.0.0.1）でしか待ち受けません。
 
 ### 2-3. Unity を使わずに動かす
 
 Unity を立ち上げずに制御プログラムだけ回したいとき（CI、プロトコルの確認、
 PID ゲインの当たりをつける段階）は、ヘッドレス版が使えます。
 
-```bash
+```powershell
 python tools/mock_sim.py --trace
 # 別のターミナルで
 .\controller\bin\etrobo_app.exe
@@ -193,22 +235,42 @@ python tools/mock_sim.py --trace
 物理は Unity 側より粗い（すべり・接地・段差を持たない運動学モデル）ので、
 **タイムの検証には使えません**。「配線が通っているか」の確認用です。
 
+| オプション | 既定 | 意味 |
+|---|---|---|
+| `--course` | `course/practice_oval.json` | コース定義 |
+| `--port` | 54001 | UDP ポート |
+| `--step-us` | 2000 | 1 ステップの時間 [µs] |
+| `--duration` | 0（無制限） | この秒数で自動終了 |
+| `--trace` | なし | 走行状態を定期的に表示 |
+| `--lost-sec` | 1.0 | センサが地色だけを見続けたらコースアウトとみなす秒数（0 で無効） |
+| `--autostart` | 1.0 | 接続からこの秒数後に中央ボタンを自動で押す（0 = 押さない）。既定のままだとボタンを押さなくても走り出す |
+
 ---
 
 ## 3. 走行プログラムを書く
 
-`controller/app/etrobo_app.c` がサンプルです。これを差し替えるか、
-`CMakeLists.txt` の `ETROBO_APP_SOURCES` に自分のソースを指定します。
+`controller/app/etrobo_app.c` がサンプルです。これを差し替えるか、`CMakeLists.txt` の
+`ETROBO_APP` が `sample` のときの分岐（`set(ETROBO_APP_SOURCES app/etrobo_app.c)` の行）を
+自分のソースに書き換えます（`ETROBO_APP_SOURCES` はキャッシュ変数ではないので、
+`-DETROBO_APP_SOURCES=...` をコマンドラインで渡しても効きません）。
+
+走行プログラムには `main_task` のほかに、**`etsim_app_register_objects()` が必ず要ります**。
+`main()` が `main_task` を呼ぶ前に 1 回呼ぶ関数で、追加のタスクなどを登録する場所です
+（後述）。何も登録しないなら空のままで構いませんが、無いとリンクが通りません。
 
 ```c
 #include "kernel.h"
 #include <spike/pup/motor.h>
 #include <spike/pup/colorsensor.h>
 
+/* 追加のタスク・周期ハンドラ・セマフォを登録する（無ければ空でよいが、必ず定義する） */
+void etsim_app_register_objects(void) {}
+
 void main_task(intptr_t exinf)
 {
-    pup_motor_t *left  = pup_motor_get_device(PBIO_PORT_ID_C);
-    pup_motor_t *right = pup_motor_get_device(PBIO_PORT_ID_B);
+    /* 既定の配線: A = 右モータ、B = 左モータ、C = アーム、E = カラーセンサ（「ポート割り当て」の節） */
+    pup_motor_t *left  = pup_motor_get_device(PBIO_PORT_ID_B);
+    pup_motor_t *right = pup_motor_get_device(PBIO_PORT_ID_A);
     pup_device_t *color = pup_color_sensor_get_device(PBIO_PORT_ID_E);
 
     pup_motor_setup(left,  PUP_DIRECTION_COUNTERCLOCKWISE, true);
@@ -228,17 +290,46 @@ void main_task(intptr_t exinf)
 
 `controller/include/` に置いてある範囲がそのまま使えます。
 
-- `spike/pup/motor.h` — `pup_motor_get_device` / `setup` / `set_power` / `set_speed` /
-  `get_count` / `get_speed` / `stop` / `brake` / `hold` / `is_stalled` / `set_duty_limit`
+- `spike/pup/motor.h` — `pup_motor_get_device` / `setup` / `set_power` / `get_power` / `set_speed` /
+  `get_count` / `reset_count` / `get_speed` / `stop` / `brake` / `hold` / `is_stalled` /
+  `set_duty_limit` / `restore_duty_limit`
 - `spike/pup/colorsensor.h` — `reflection` / `ambient` / `rgb` / `hsv` / `color`
 - `spike/pup/ultrasonicsensor.h` — `distance` / `presence`
-- `spike/pup/forcesensor.h` — （シミュレータは力を模擬していないので常に 0 を返します）
-- `spike/hub/` — `button` / `imu` / `display` / `light` / `battery` / `system`
-- `kernel.h` — `dly_tsk` / `tslp_tsk` / `act_tsk` / `slp_tsk` / `wup_tsk` /
-  `sta_cyc` / `stp_cyc` / `wai_sem` / `sig_sem` / `get_tim` / `syslog` / `SVC_PERROR`
+- `spike/pup/forcesensor.h` — `force` / `distance` / `pressed` / `touched`。力はスタートの合図の
+  間だけ 2N、ほかは 0（押した／離したの 2 値で、力の大きさは模擬しない。「実機との違い」の表）
+- `spike/hub/` — `button` / `imu` / `display` / `light` / `battery` / `system` / `bluetooth` / `speaker`
+- `kernel.h` — `dly_tsk` / `tslp_tsk` / `act_tsk` / `slp_tsk` / `wup_tsk` / `can_wup` / `rel_wai` /
+  `sta_cyc` / `stp_cyc` / `wai_sem` / `pol_sem` / `twai_sem` / `sig_sem` / `loc_cpu` / `unl_cpu` /
+  `dis_dsp` / `ena_dsp` / `get_tid` / `get_tim` / `syslog` / `SVC_PERROR`
+- `syssvc/serial.h` — `serial_opn_por` / `serial_cls_por` / `serial_wri_dat`（Bluetooth の代わり。後述。ポート番号 `SIO_BLUETOOTH_PORTID` などは `serial/serial.h`）
 
 宣言は spike-rt 本体 (`drivers/include/spike/`) に合わせてあります。
-実機側の API が変わったときに直すのは `controller/src/etsim_device.c` の 1 ファイルだけです。
+実機側の C API が変わったときに直すのは `controller/src/etsim_device.c` の 1 ファイルだけです
+（シリアルだけは `controller/src/etsim_serial.c`）。
+
+宣言はあっても、シミュレータでは**何もしない・決まった値を返す**ものがあります。
+実機での動きを当てにしないでください。
+
+| 関数 | シミュレータでの動き |
+|---|---|
+| `pup_color_sensor_light_set` / `light_on` / `light_off`、`pup_ultrasonic_sensor_light_*` | 何もしない |
+| `pup_color_sensor_detectable_colors` | 渡された表を無視してそのまま返す |
+| `hub_imu_init` / `hub_imu_set_tilt` | 何もしない |
+| `hub_imu_get_temperature` | 常に 25.0 |
+| `hub_imu_is_ready` | 常に true |
+| `hub_imu_is_stationary` | 角速度の 3 軸の絶対値の和が 1 deg/s 未満なら true（加速度は見ない） |
+| `hub_speaker_*`（spikeapi の `Speaker` も） | 何もしない（音は鳴らない） |
+| `hub_battery_get_voltage` | 走行体 JSON の `battery_mv`（既定 8000）のまま変わらない |
+| `hub_battery_get_current` | 60 + Σ\|出力\| × 4 [mA] の概算 |
+| `hub_display_orientation` / `off` / `pixel` / `image` | 何もしない |
+| `hub_display_number` / `char` / `text` / `text_scroll` | 標準出力に `[hub] display: ...` と出すだけ |
+| `hub_system_shutdown` | 制御プロセスを終了する（`exit(0)`） |
+| `chg_pri` / `get_pri` | 何もしない / 常に 1（優先度は使わない） |
+| `ext_tsk` | 戻るだけ（タスクの途中で呼ぶ使い方には対応しない） |
+| `ter_tsk` | 強制終了はせず、終了の印を立てるだけ |
+| `sns_ker` / `sns_ctx` / `sns_dpn` | 常に FALSE |
+| `serial_rea_dat` | 受信は無く、常に 0 を返す |
+| `serial_ctl_por` | 何もしない |
 
 ### 実機との違い（必ず読む）
 
@@ -246,26 +337,34 @@ void main_task(intptr_t exinf)
 |---|---|---|
 | タスク | OS スレッド。優先度順のスケジューリングはしない | ASP3 の優先度ベース |
 | `.cfg` の静的 API | 使わない。`etsim_register_task()` 等で実行時に登録 | `CRE_TSK` / `CRE_CYC` / `CRE_SEM` |
-| `loc_cpu` / `dis_dsp` | 何もしない（排他にならない） | 実際に割込み・ディスパッチを禁止 |
-| フォースセンサ | `Space` / パネル / 自動スタートで 2N が入る | 実測 |
-| Bluetooth | 常に「未接続」を返す。ログは標準出力へ | 実際に接続する |
+| `loc_cpu` / `dis_dsp` | 全体で 1 本のミューテックスを取る。`loc_cpu`〜`unl_cpu` の区間どうしは排他になるが、割込みを止めるわけではない（周期ハンドラも別スレッドで動くので、ハンドラ側も `loc_cpu` で囲まないと同時に動く）。入れ子にできず、ロック中に待つ呼び出しもできない | 実際に割込み・ディスパッチを禁止 |
+| フォースセンサ | `Space` / パネル / 自動スタート / `-etsimPressForce` で押している間だけ 2N、ほかは 0 | 実測 |
+| Bluetooth | 既定は「未接続」を返す（`ETSIM_BT_CONNECTED=1` で「接続済み」）。ログは標準出力へ | 実際に接続する |
 
 **優先度に依存した排他**（高優先度タスクが走っている間は低優先度が動かない、という前提）は
 シミュレータでは成立しません。共有データはセマフォで明示的に守ってください。
 
-`main_task` 以外のタスクを使う場合は、`.cfg` に書く内容と同じものを実行時に登録します。
+`main_task` は `main()` から直接呼ばれます。それ以外のタスクを使う場合は、`.cfg` に書く内容と
+同じものを `etsim_app_register_objects()` の中で実行時に登録します。
 
 ```c
-etsim_register_task(ID_SUB_TASK, sub_task, 0);
-etsim_register_cyclic(ID_CYC, cyclic_handler, 0, 4 * 1000, 0);  /* 周期 4ms */
-etsim_register_semaphore(ID_SEM, 1, 1);
+void etsim_app_register_objects(void)
+{
+    etsim_register_task(ID_SUB_TASK, sub_task, 0);
+    etsim_register_cyclic(ID_CYC, cyclic_handler, 0, 4 * 1000, 0);  /* 周期 4ms */
+    etsim_register_semaphore(ID_SEM, 1, 1);
+}
 ```
+
+登録するだけで、起動はしません。`.cfg` の `TA_ACT` / `TA_STA`（起動時に動かす指定）に当たるものは
+無いので、`main_task` などから `act_tsk(ID_SUB_TASK)` / `sta_cyc(ID_CYC)` を呼んで動かしてください。
 
 ### ポート割り当て
 
 既定は走行体規定書 M6.2「４ ケーブルの配線」の配線例に合わせてあります。
 規定書にも「この配線方法は一例です。使用するポートなどは任意に選択可能です」とあるので、
-実機の配線が違う場合は環境変数で変えられます。
+実機の配線が違う場合は環境変数で変えられます。値は `A`〜`F` の 1 文字です（小文字も可）。
+範囲外の値なら警告を出して既定に戻します。制御プロセスは起動時にいまの割り当てを表示します。
 
 | ポート | デバイス | 環境変数 |
 |---|---|---|
@@ -278,7 +377,8 @@ etsim_register_semaphore(ID_SEM, 1, 1);
 
 既定値は `protocol/etsim_ports.h` の 1 か所に置いてあり、シミュレータ側
 （`controller/src/etsim_device.c`）とサンプルアプリ（`controller/app/etrobo_app.c`）の
-両方がそこを見ます。**片方だけ変えるとコンパイルが通りません**（`_Static_assert`）。
+両方がそこを見ます。**片方だけ変えるとコンパイルが通りません**（`_Static_assert`。
+確かめているのは右・左・アームのモータとカラー・超音波センサの 5 つで、フォースセンサは対象外です）。
 
 これはわざとです。ポートがずれても「モータは見つかる」ので、
 アームモータを左輪として回して**その場で回るだけ**になり、
@@ -293,15 +393,19 @@ C++ プロジェクトを、**ソースに手を入れずに**ここで走らせ
 
 ```powershell
 cd controller
-cmake -S . -B build_eyes -DETROBO_APP=eyes2026 -DEYES2026_DIR=<リポジトリのパス> \
+cmake -S . -B build_eyes -DETROBO_APP=eyes2026 -DEYES2026_DIR=<リポジトリのパス> `
       -DETROBO_BIN_DIR=bin_eyes
 cmake --build build_eyes --config Release
 
 # Unity を再生状態にしてから、走行プログラムの置き場で実行する
 # （Scenario.csv などを相対パスで読むため）
 cd <リポジトリのパス>
-<EtroboSim>/controller/bin_eyes/etrobo_app.exe
+& <EtroboSim>\controller\bin_eyes\etrobo_app.exe
 ```
+
+（PowerShell の行の続きは行末のバッククォート `` ` `` です。`cmake` が PATH に無いときは
+VS 同梱のもの（`<VS>\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe`）を
+フルパスで呼びます。）
 
 前の走行プログラムが残っていると、2 つが同時に指令を送り合って
 おかしな動きになります。走らせ直す前に終了しているか確かめてください。
@@ -325,33 +429,50 @@ PC ではその工程が無いので、`kernel_cfg.h` で ID を定義し、
 `etsim_app_register_objects()` の中で `etsim_register_task()` /
 `etsim_register_cyclic()` を呼びます。`apps/eyes2026/` が実例です。
 
+いまの `CMakeLists.txt` が扱える走行プログラムは、`ETROBO_APP` が `sample`（既定）と
+`eyes2026` の 2 つだけです。`eyes2026` の分岐は、そのリポジトリの `app.cpp`・`util.cpp`・
+`app/` の構成と `apps/eyes2026/` を名指ししています。別のチームのプログラムを走らせるときは、
+`apps/<アプリ名>/` を作ったうえで、`CMakeLists.txt` に同じ形の分岐を足してください。
+
 **スタートの合図**は、キーボードの `Space` なら中央ボタンとフォースセンサの
 **両方**に入ります。走行体を始動させる合図はチームによってどちらかに分かれており、
 実機ではどちらも人が押すからです（`SimManager.StartSignalForceN` = 2N）。
 HUD のパネルからは**片方だけ**押せるので、どちらで待っているのかを切り分けられます。
 
-押す時刻を決めておくこともできます。`-etsimPressForce 3,12` で、制御プロセスの接続から
-3 秒後と 12 秒後にフォースセンサが押されます。**走っている途中でもう一度押したい**とき
-（接続待ちのキャンセルとシナリオ中のボタン待ちで 2 回押すなど、実機では人が複数回押すもの）に使います。
+押す時刻を決めておくこともできます。`-etsimAutoStart 3 -etsimPressForce 3,12` のように
+**`-etsimAutoStart`（0 より大きい値）と一緒に**指定すると、3 秒後と 12 秒後にフォースセンサが
+押されます。**走っている途中でもう一度押したい**とき（接続待ちのキャンセルとシナリオ中の
+ボタン待ちで 2 回押すなど、実機では人が複数回押すもの）に使います。
 自動スタートは走り出したら押すのをやめるので、2 回目はこちらで出します。
 
-**Bluetooth の接続状態**（`hub_bluetooth_is_connected`）は**常に「未接続」**を返します。
-シミュレータに相手がいないためです。接続を待ってから走り出す作りだとここで止まるので、
-**フォースセンサで待ちを抜ける**逃げ道を用意しているか確かめてください
-（実機でも人が押して抜けるはずです）。広告の開始・停止は成功したことにします。
+- 秒数を数え始めるのは、自動スタートと同じく「制御プロセスが接続し、走行体が開始位置に
+  いるのを確かめた時点」です（接続した瞬間ではありません）。`-etsimAutoStart` を付けないと
+  数え始めないので、一度も押されません。
+- ここで押すとパネルの `フォース` と同じく走行タイムの計測も始まります。
+- 押す予定は、制御プロセスがつなぎ直したときにだけ最初からやり直します。`R` で走行体を
+  戻しても、もう一度は押されません。
+
+**Bluetooth の接続状態**（`hub_bluetooth_is_connected`）は、既定では「未接続」を返します
+（`ETSIM_BT_CONNECTED=1` で「接続済み」。後述）。シミュレータに相手がいないためです。
+接続を待ってから走り出す作りだとここで止まるので、**フォースセンサで待ちを抜ける**逃げ道を
+用意しているか確かめてください（実機でも人が押して抜けるはずです）。
+広告の開始・停止は成功したことにします。
 
 **Bluetooth のログ**（`serial_wri_dat`）は**制御プロセスの標準出力へそのまま出ます**。
 シミュレータに Bluetooth の相手はいないので、ポートの代わりに標準出力へ流しています。
 コンソールから起動していればその場に流れ、ファイルに残したいときは
-`ETSIM_SERIAL_LOG=<パス>` を指定します。
+`ETSIM_SERIAL_LOG=<パス>` を指定します（標準出力にも出し続けます）。値を空にすると
+（bash の `ETSIM_SERIAL_LOG= ./etrobo_app` など）、実行したフォルダの `etsim_serial.log` に書きます。
+PowerShell（`$env:ETSIM_SERIAL_LOG = ""`）や cmd（`set ETSIM_SERIAL_LOG=`）では空の値を設定できず
+変数ごと消えるので、パスを書いてください。どちらも起動のたびに上書きします。
 
 ```powershell
 # 画面で見る（走行プログラムの置き場で実行する）
-& <EtroboSim>\controllerin_eyes\etrobo_app.exe
+& <EtroboSim>\controller\bin_eyes\etrobo_app.exe
 
 # ファイルに残す
-$env:ETSIM_SERIAL_LOG = "C:	empt.csv"
-& <EtroboSim>\controllerin_eyes\etrobo_app.exe
+$env:ETSIM_SERIAL_LOG = "C:\temp\bt.csv"
+& <EtroboSim>\controller\bin_eyes\etrobo_app.exe
 ```
 
 `-WindowStyle Hidden` の `Start-Process` で動かすと画面には出ないので、
@@ -381,7 +502,8 @@ Get-Content app.log -Encoding UTF8
 
 ```powershell
 $env:ETSIM_BT_CONNECTED = "1"
-.\controller\bin_eyes\etrobo_app.exe
+cd <リポジトリのパス>      # 走行プログラムの置き場で実行する
+& <EtroboSim>\controller\bin_eyes\etrobo_app.exe
 ```
 
 実機では本物の Bluetooth SPP なので、走行体をペアリングして割り当てられた
@@ -411,9 +533,10 @@ python tools/pdf_to_course.py コース図.pdf --inspect
 #    縮尺 1/2 の図面なら 2.0。線幅が実寸 20mm になるかで検算できる
 python tools/pdf_to_course.py コース図.pdf -o course/etrobo_2027.json --scale 2.0
 
-# 3. スタート姿勢と計測ゲートを足す
+# 3. スタート姿勢と計測ゲートを足す（--sensor-offset は走行体の color_sensor_x_mm と揃える）
 python tools/add_race_setup.py course/etrobo_2027.json -o course/etrobo_2027_L.json \
-    --line-id line_12_0 --start-near 2520 3427 --goal-near 321 1122 --edge left
+    --line-id line_12_0 --start-near 2520 3427 --goal-near 321 1122 --edge left \
+    --sensor-offset 40
 
 # 4. 絵にして確認する（Unity を起動しなくてよい）
 python tools/preview_course.py course/etrobo_2027_L.json -o preview.png --gates
@@ -422,6 +545,28 @@ python tools/preview_course.py course/etrobo_2027_L.json -o preview.png --gates
 2026 年度のコースは取り込み済みです（`course/etrobo_2026_L.json` / `_R.json`）。
 作り直すときは**このままの引数**で実行してください。`--fill-min-area` を上げると
 AR マーカーが落ち、`--line-min-width` を上げると 2mm の赤い指示線が落ちます。
+
+ただし、いまの `etrobo_2026_L.json`（start_pose の y = 3380.0）と `etrobo_2026_L_nansyo.json`
+（y = 3371.2）は、パネルの `保存` で開始位置を合わせ込んだものです。下のコマンドで作り直すと
+start_pose は `add_race_setup.py` が線から計算した位置に戻ります（R 側のファイルはその値のままで、
+y = 3467.3）。作り直した後に開始位置を合わせ直すか、元の start_pose を書き戻してください。
+
+主なオプション:
+
+| ツール | オプション | 既定 | 意味 |
+|---|---|---|---|
+| `pdf_to_course.py` | `--scale` | 1.0 | 図面の 1mm が実寸で何 mm か |
+| | `--fill-min-area` | 300 | これより小さい塗りを捨てる（図面上の外接矩形の面積 [mm²]） |
+| | `--line-min-width` | 1.0 | これより細い線を捨てる（図面上の線幅 [mm]） |
+| | `--page` | 1 | 何ページ目を読むか |
+| | `--side` | both | `left` / `right` / `both` のどれを取り込むか |
+| | `--line-color` / `--fill-color` | 全部 | 取り込む線・塗りの色を絞る（繰り返し指定できる） |
+| | `--sheet-color` | #F2F2F0 | 地の色 |
+| | `--no-flip-y` | なし | Y 軸を反転しない（既定は反転して、上を +y にする） |
+| `add_race_setup.py` | `--sensor-offset` | 95 | 車軸からカラーセンサまで [mm]。Re-HackS は 40 |
+| | `--checkpoints` | 3 | チェックポイントの数 |
+| | `--gate-half-length` | 150 | ゲートラインの長さの半分 [mm] |
+| `preview_course.py` | `--width` | 1200 | 出力画像の幅 [px] |
 
 `--line-min-width` は**図面上の線幅**で見ます（実寸ではありません）。既定の 1.0 だと
 実寸 1.8mm のガレージの枠（図面では 0.9mm）が落ちて、**フィニッシュが判定できなくなる**ので
@@ -472,7 +617,17 @@ python tools/svg_to_course.py コース図.svg -o course/my_course.json --line-w
 ```
 
 コース定義のセグメント表現は SVG のパスコマンドと同じ意味に揃えてあるので、
-形は変わりません（Y 軸の向きだけ変換時に反転します）。
+形は基本的に変わりません（Y 軸の向きは変換時に反転します。`--no-flip-y` で反転しない）。
+ただし次の制限があります。
+
+- 楕円弧は、半径 (rx + ry) / 2 の真円の弧に丸めます（警告を出します）。弧の傾き（x-axis-rotation）は捨てます
+- 塗りは取り込みません（`areas` は空）
+- すべての線が同じ色・同じ線幅になります（`--color` 既定 #101010、`--line-width` 既定 20）
+- `transform` は `translate` / `scale` / `matrix` だけを解釈します（ほかは警告を出して無視）
+
+ほかのオプションは `--path-id`（取り込むパスを id で選ぶ）、`--name`、`--sheet-color`、
+`--sheet WxH`（シートの大きさ）、`--scale`（既定 1.0）です。
+
 どちらの経路でも、難所・ゲート・スタート姿勢は自動生成されないので手で足します。
 
 ### 難所（2026 公式）
@@ -487,6 +642,7 @@ python tools/add_nansyo.py course/etrobo_2026_L.json -o course/etrobo_2026_L_nan
 
 力士ボトルは既定で土俵の中心に置きます。規約 5.15.1 は「土俵の任意の位置」なので、
 `--rikishi-offset DX DY` でずらせます（走行中に変えるならパネルから）。
+L / R のどちらのコースかは、入力のパスに `_R` を含めば R、それ以外は L とみなします（大文字小文字は区別しません）。違うときは `--side left|right` で指定します。
 
 ゲートポジションの名前は競技規約 5.17.1 の `GX-Y`（X が横、Y が縦、どちらも 1〜5）。
 L コースは X が大きいほど右、Y が大きいほど下で、R コースは左右反転です。
@@ -536,8 +692,9 @@ L コースは X が大きいほど右、Y が大きいほど下で、R コー�
 
 **L コースと R コースはパネルの `L` `R` で切り替えられます。**
 コースは再生開始時に 1 度だけ組み立てるので、押すとシーンを読み直します
-（走っていた分は破棄されます）。難所の配置は引き継ぎ、力士ボトルのずれだけは
-鏡像に合わせて左右を反転します。ファイル名の `_L` / `_R` を入れ替えたものを探すので、
+（走っていた分は破棄されます）。難所の配置（キャリーボトルの色、ゲートの位置、
+置いた／外した状態）は引き継ぎ、力士ボトルとキャリーボトルのずれは鏡像に合わせて
+左右（X）を反転します。ファイル名の `_L` / `_R` を入れ替えたものを探すので、
 `etrobo_2026_L_nansyo.json` の相方は `etrobo_2026_R_nansyo.json` です。
 
 キャリーボトルの色とゲートの配置は、**大会当日にならないと分かりません**
@@ -555,39 +712,58 @@ L コースは X が大きいほど右、Y が大きいほど下で、R コー�
   設置される」としか言っていません。土俵の中心からのずれ [mm] を `X-` `X+` `Y-` `Y+`
   で 20mm ずつ動かし、`中央` で戻します。`X+` はシートの右、`Y+` は奥です
   （ゲートと違い、R コースでも反転しません）。
-  ボトルの底が土俵からはみ出す手前（中心から 149.8mm）で止まります
+  ボトルの底が土俵からはみ出す手前（中心から 149.75mm）で止まります
+- **キャリーボトルの位置** — ピックアップポジションからのずれ [mm] を `X-` `X+` `Y-` `Y+` で
+  20mm ずつ動かし、`既定` で戻します（±250mm で頭打ち）。取り損ねに強いかを確かめるためです
+- **置く／外す** — キャリーボトル・力士ボトル・ゲート（色ごと）の `有/無` で、1 つずつ置いたり
+  外したりできます。ゲートは `全部 有` / `全部 無` でまとめても切り替えられます。
+  外した物は成立判定にも数えません
+- **立て直す** — ボトルごとの `置き直す` で、倒れたボトルを設定した位置に立て直します
+- **重なりの警告** — 2 つのゲートの脚が同じゲートポジションに重なると、赤字で警告が出ます
+  （規約では 1 つのゲートポジションに脚は 1 本）
 
 `R` キーでリセットすると、走行体だけでなく**ボトルも設定した位置へ立て直します**。
 これが無いと、一度押し出した力士ボトルが土俵の外に転がったままで走り直せません。
 
-起動時に決めておくこともできます。`add_nansyo.py` と同じ書き方です。
+起動時に決めておくこともできます。
 
 ```bash
 "$UNITY" -projectPath unity/EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSceneSetup.OpenAndPlay \
     -etsimCourse etrobo_2026_L_nansyo.json \
-    -etsimGates red=G4-1,blue=G1-1,yellow=G3-3 -etsimCarryColor red     -etsimRikishi 100,-80
+    -etsimGates red=G4-1,blue=G1-1,yellow=G3-3 -etsimCarryColor red \
+    -etsimRikishi 100,-80 -etsimCarryOffset 20,0 -etsimHide yellow
 ```
+
+| 起動引数 | 意味 |
+|---|---|
+| `-etsimGates 色=GX-Y,...` | ゲートの位置。`GX-Y` の書き方は `add_nansyo.py` と同じ（区切りは `=` と `,`）。色は `red` / `blue` / `yellow`（`赤` / `青` / `黄` も可） |
+| `-etsimCarryColor 色` | キャリーボトルの色 |
+| `-etsimRikishi X,Y` | 力士ボトルの、土俵の中心からのずれ [mm] |
+| `-etsimCarryOffset X,Y` | キャリーボトルの、ピックアップポジションからのずれ [mm]（±250mm で頭打ち） |
+| `-etsimHide 名前,...` | 置かない物。`carry` / `rikishi` / `red` / `blue` / `yellow` / `gates`（ゲート 3 つ全部） |
 
 **パネルは走行体が出てくる側と反対に出ます。** L コーススタートならパネルは右、
 R コーススタートなら左です（`SimBootstrap` のコースから自動で決まります）。
 スタート地点の上にパネルが重なって、走り出しが見えないのを避けるためです。
 
 なお HUD は IMGUI なので、`-etsimScreenshot` で撮った画像には**写りません**
-（カメラの RenderTexture を保存しているため）。パネルの状態を確かめるときは
-Unity のログに出る `[Etsim] 赤ゲートを G4-1 へ置きました` 等を見てください。
+（カメラの RenderTexture を保存しているため）。起動引数で置いた配置は、Unity のログに出る
+`[Etsim] 赤ゲートを G4-1 へ置きました` 等で確かめられます（パネルで動かしたときはログに出ません）。
 
 ### 難所の成立判定
 
 3 つの課題の成立を判定して、HUD とログに出します。判定は競技規約 1.0.1 の
 5.15 / 5.16.2 / 5.17.3 のとおりです。どれも「リザルトポイント提示時」（5.4.7）に
 判定するものなので、走行中はいつでもひっくり返ります。ゴールした時点の内容を
-`[Etsim] 難所 …` の 1 行でログに残します。
+`[Etsim] 難所 …` の 1 行でログに残します。周回しない試験（難所だけ走らせるなど）では
+ゴールを踏まないので、制御プロセスからの指令が途絶えた時点の内容も
+`[Etsim] 走行終了時の難所 …` の 1 行で残します。
 
 | 課題 | 成立の条件 | ポイント |
 |---|---|---|
 | ボトル押し出し | 力士ボトルの**底面が土俵の外に完全に**出ていて、接地して静止している。横倒しは不可 | 5 |
 | デリバリー | キャリーボトルの底面がドロップゾーンに**一部でも**かかって立っている | 1 |
-| 〃（色一致） | 置いたゾーンの色がボトルの色と同じ | 5 |
+| 〃（色一致） | 置いたゾーンの色がボトルの色と同じ | 1 の代わりに 5（合計 5） |
 | ETラリー | 赤→青→黄 の順に**走行体全体**が通る。1/2/3 周回 | 5 / 10 / 15 |
 | フィニッシュ | 走行体の一部がガレージ内で 3 秒間完全停止 | 3 |
 
@@ -598,12 +774,20 @@ Unity のログに出る `[Etsim] 赤ゲートを G4-1 へ置きました` 等�
 
 **完全停止**（5.11）は「ハブに直接つながっている全てのモータが停止または保持を続け、
 走行体が機械的に停止している状態」。指令ではなく実際の動きで見るので、
-止めていても保持していても車輪が回っていなければ成立します。
-最大計測時間は模擬していないので、その制限だけは入っていません。
+止めていても保持していても、車体の速さが 5mm/s 未満で、左右の車輪と**アーム**の
+3 つのモータがどれも 5deg/s 未満なら成立します。
+
+**競技時間**（最大計測時間 120 秒）も数えます。スタートの合図（またはスタートゲートの通過）から
+数え始め、HUD に「経過 / 残り」を出し、0 になるとログに
+`[Etsim] 競技時間 120 秒が終わりました（残り時間 0）` を出します。走行体の一部がガレージに
+入った時点で数えるのを止めます（HUD に「ガレージ IN で停止」）。
+ただし時間切れの後でもフィニッシュの判定はそのまま成立します（時間切れで無効にする処理は無い）。
 
 判定の細かいところ:
 
-- **「完全に押し出す」** は底面の円で見ます。土俵の線にかかっているうちは成立しません
+- **「完全に押し出す」** はボトルの**胴の外径の円**（力士ボトルは半径 34mm、キャリーボトルは
+  31mm）で見ます。土俵の線にかかっているうちは成立しません。物理の接地円（胴の 0.8 倍）より
+  大きいので、押し出しは厳しめ、デリバリーは甘めに出ます
 - **「静止している」** は 10mm/s 以下、**「横倒しでない」** は傾き 30 度以内としました。
   規約に数値は無いので、ここは実際の審判より機械的です
 - **ゲート通過**は「走行体の四隅がゲートの面をまたぎ切ったこと」で見ます。
@@ -612,7 +796,7 @@ Unity のログに出る `[Etsim] 赤ゲートを G4-1 へ置きました` 等�
   順番を外すと 1 番目からやり直しで、成立した周回数は累積します
 - 走行体の外形は車体だけでなく**キャスタと車輪まで**含めて見ます（「走行体全体」）
 
-**成立しないときは理由も出ます。**「不成立」だけだと、まだ土俵の中なのか、
+**成立しないときは、ログに理由も出ます**（HUD は「不成立」とだけ出します）。「不成立」だけだと、まだ土俵の中なのか、
 倒したのか、転がっている最中なのかが分かりません。押し出しなら
 `不成立（土俵にかかっている（中心から 133mm、外まであと 85mm））`、
 デリバリーなら `不成立（ドロップゾーンの外）` のように出ます。
@@ -627,9 +811,16 @@ HUD に出る「難所 N ポイント」は上の表の 3 つだけの合計で�
 `props` に置くと立体物として生成され、走行体と物理的に当たります。
 
 - `block` / `cylinder` — `movable: true` にすると押して動かせる
-- `wall` — 固定の壁（ガレージなど）
+- `wall` — 固定の壁（ガレージなど）。特別な処理はなく、`block` と同じ箱として作る（`movable` を省けば動かない。知らない `type` も同じ扱い）
 - `ramp` — 斜面
 - `seesaw` — 支点まわりに傾く板（ヒンジで実装）
+- `bottle` / `gate` — 2026 公式の難所と同じボトル・ゲート（`add_nansyo.py` が置くもの）。
+  `id` が `carry_bottle` / `rikishi_bottle` のボトルと、`gate` の 3 つが成立判定とパネルの対象になります。
+  ゲートの色は prop の `color`、キャリーボトルの色は `label_color` から読み取ります
+
+ボトル用の追加のキー（`center_of_mass_height_mm`、`label_bottom_mm`、`label_height_mm`、
+`label_color`）とゲート用の `pipe_diameter_mm`（既定 18）は、[`course/README.md`](course/README.md) を
+参照してください。
 
 ### 計測
 
@@ -640,9 +831,14 @@ LAP ゲート到達 (5.13) がどれも「走行体の一部が矢印の示す�
 
 | キー | 意味 |
 |---|---|
+| `id` | ゲートの名前（ログと HUD に出る） |
 | `from` / `to` | ゲートラインの両端 |
 | `dir` | 成立する通過の向き（規約の図の矢印）。省略すると向きを問わない |
-| `kind` | `start` で計測開始、`goal` で計測終了（LAP ゲート到達） |
+| `kind` | `start` でスタートゲート、`goal` で計測終了（LAP ゲート到達）、`checkpoint`（省略時やほかの値もこれ）でチェックポイント |
+
+走行タイムは、パネルの `フォース` などでフォースセンサを押した時点から計ります（2-1 の節）。
+`start` のゲートで計り始めるのは、それより前に押されていなかったとき（`Space` や自動スタートで
+走り出したとき）だけです。
 
 公式コースの `dir` は本線の進行方向、つまり `from` → `to` の右手法線です
 （`tools/add_race_setup.py` がそう作ります）。自己テストで確かめています。
@@ -666,7 +862,7 @@ LAP ゲート到達 (5.13) がどれも「走行体の一部が矢印の示す�
 | 設定 | 既定 | 意味 |
 |---|---|---|
 | `Sheet Texture Pixels Per Mm` | 1.0 | 1mm あたりの画素数 |
-| `Max Sheet Texture Pixels` | 20,000,000 | 総画素数の上限。超える場合は自動で解像度を落とす |
+| `Max Sheet Texture Pixels` | 20,000,000 | 総画素数の上限。超える場合は自動で解像度を落とす（1 辺が 16,384 画素を超える場合も落とす） |
 
 既定では公式コース (5460 x 3640mm) が 5460 x 3640 画素、等倍で焼かれます（約 0.7 秒）。
 ラリーエリアの AR マーカーは 1 片 2.4mm なので、この解像度で 2〜3 画素になります。
@@ -686,21 +882,57 @@ UNITY="C:\Program Files\Unity\Hub\Editor\2022.3.41f1\Editor\Unity.exe"
 ```
 
 ```bash
-"$UNITY" -projectPath unity/EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSceneSetup.OpenAndPlay -etsimScreenshot shot.png -etsimScreenshotDelay 3
+"$UNITY" -projectPath unity/EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSceneSetup.OpenAndPlay \
+    -etsimScreenshot shot.png -etsimScreenshotDelay 3
 ```
+
+再生が始まってから `-etsimScreenshotDelay` 秒（既定 2 秒）後に 1 枚撮ります。撮った後も再生は続き、
+Unity は終了しません。`-etsimScreenshotFrame` で画角を決められます（書き方は「走行の様子を動画に残す」の節）。
 
 床テクスチャだけを書き出すこともできます（原図との突き合わせ用）。
 
 ```bash
-"$UNITY" -batchmode -nographics -projectPath unity/EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSceneSetup.ExportCourseTexture -etsimCourse etrobo_2026_L.json -etsimExport texture.png -etsimPixelsPerMm 1
+"$UNITY" -batchmode -nographics -projectPath unity/EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSceneSetup.ExportCourseTexture \
+    -etsimCourse etrobo_2026_L.json -etsimExport texture.png -etsimPixelsPerMm 1
 ```
+
+引数を省くと、コースは `etrobo_2026_L.json`、出力は `course_texture.png`、細かさは 1 画素/mm です。
+コースは `course/` を優先して読みます（無ければ StreamingAssets）。
+
+### コースに線を重ねて描く
+
+`-etsimOverlay <ファイル>` で、コースの上に折れ線を描けます（見るだけで、物理にもセンサにも
+影響しません）。走行プログラムが想定している道すじを、走らせる前に確かめるためのものです。
+
+```
+# 想定の道すじ,FF8800,dot,8
+2530 3371
+2530 2900
+1900 2900
+
+# 別の線
+...
+```
+
+- `# 名前,RRGGBB[,dot][,太さmm]` の行で線が始まります。色は 16 進で、省くと直前の線の色（最初の線は橙）
+  を引き継ぎます。`dot` で点線（12mm 描いて 12mm あける）、太さを省くと 12mm です。`dot` と太さは
+  3 つ目以降でしか見ないので、付けるときは色も書いてください。
+- 続けて `x y`（コース座標 [mm]。空白かカンマで区切る）の点を並べ、空行で線が終わります。
 
 ---
 
 ## 5. 走行体のパラメータを合わせ込む
 
-`course/robot_spike.json` が走行体の寸法・特性です。ここを実測値へ寄せるほど、
-シミュレータでのチューニング結果が実機で再現します。
+走行体の寸法・特性は JSON 1 ファイルで決まります。既定は 2026 年度の正式な走行体
+Re-HackS の **`course/robot_rehacks_2026.json`** です（`SimBootstrap` の **Robot Spec File**、
+起動引数 `-etsimRobot <ファイル名>` で変えられます）。`course/robot_spike.json` は以前の汎用の値で、
+いまは自己テストが読むだけです。ここを実測値へ寄せるほど、シミュレータでのチューニング結果が
+実機で再現します。
+
+`course/` の JSON を直したら、メニュー「ETロボコン/コース定義を StreamingAssets へ同期」で
+`unity/EtroboSim/Assets/StreamingAssets/` へ写してください。StreamingAssets 側が優先されるので、
+写さないと効きません。JSON に書かなかったキーはコードの既定値になります。全キーの一覧は
+末尾の「付録: 走行体 JSON のキー」にあります。
 
 特に効くもの:
 
@@ -722,9 +954,10 @@ UNITY="C:\Program Files\Unity\Hub\Editor\2022.3.41f1\Editor\Unity.exe"
 
 が 1 を超えると、1 ステップごとに符号が反転する振動が出ます。摩擦円で頭打ちに
 なるため発散はせず、**モータ指令が 0 でも走行体がじりじり動く**という形で出ます。
-いまは車輪の角速度を陰解法で先に解いているのでこの比が 1 を超えても安定ですが、
-極端な値では精度が落ちます。指令 0 のまま動いていないかは、
-Unity のログに出る `[Etsim] モータ指令が 0 のまま ... 動きました` で見張っています。
+いまは車輪の角速度を陰解法で先に解いているのでこの比が 1 を超えても安定ですが
+（既定値ですでに 220 × 0.0285² × 0.002 ÷ 0.0002 ≒ 1.8）、極端な値では精度が落ちます。
+指令 0 のまま動いていないかは、Unity のログに出る
+`[Etsim] モータ指令が 0 のまま N 秒で Mmm 動き D° 回りました` で見張っています。
 
 `left_motor_mirrored` について: プロトコルが運ぶ `motor_power` は
 **モータ軸そのものの値**であって「前進が正」ではありません。実機では左右のモータが
@@ -759,8 +992,8 @@ git clone https://github.com/ETrobocon/HackSPi_BuildingInstructions
 | フォースセンサ | 後方 74.8〜98.4 mm | |
 
 **車輪径だけは組立図の値を使っていません。** LDraw のタイヤ部品は公称の Φ56.0
-（半径 70 LDU × 0.4mm）ですが、実機のタイヤを測ると 57mm で、走行体プログラムの
-`WHEEL_DIAMETER`（`app/RobotState.h`）も 57.0 です。公称のまま 56.0 で回すと、
+（半径 70 LDU × 0.4mm）ですが、実機のタイヤを測ると 57mm で、チームの走行体プログラム
+（eyes-et2026）の `WHEEL_DIAMETER`（`app/RobotState.h`）も 57.0 です。公称のまま 56.0 で回すと、
 走行体が出す距離がシミュレータ上だけ 1.8% 多く出ます（実機には無い誤差）。
 距離を突き合わせる相手は実機なので、**実測の 57.0** にしてあります。
 
@@ -778,9 +1011,14 @@ git clone https://github.com/ETrobocon/HackSPi_BuildingInstructions
 シミュレータでも `color_sensor_on_arm: true` でアームの回転に追従させています。
 アームを下げている間は従来どおり真下を向くので、ライントレースは変わりません。
 
-アームの減速比 `arm_gear_ratio` は LDraw から読めないので **2.0 と仮置き**です。
-走行体プログラムの上げ位置（170 カウント）でアームが約 90 度起き、センサがほぼ
-水平になる値として選びました。実機で測ったら差し替えてください。
+アームの減速比 `arm_gear_ratio` は **1.4** です。組立図（HackSPi.mpd）の歯車列から出しました
+（モータ軸の 20 歯 → 中間軸の 28 歯、同じ中間軸の 12 歯 → アーム軸の 12 歯。28/20 × 12/12）。
+走行体プログラムの上げ位置（170 カウント）で、アームは約 121 度起きます。
+
+アームの**可動範囲**は `arm_min_deg` / `arm_max_deg` で 0〜121 度にしてあります（スタート時の
+水平を 0 度として、実機のストッパの位置）。指定しないと制限なしで、アームはどこまでも回ります。
+アームのモータも左のモータと同じく鏡像に付いているので `arm_motor_mirrored: true` です
+（false だと、上げる向きの命令でシミュレータでは逆に回り、目標に向かわず回り続けます）。
 
 **距離センサが床から 148mm ある**点に注意してください。水平前向きなので、
 コース上の 55mm のブロックは視野に入りません。
@@ -792,12 +1030,15 @@ git clone https://github.com/ETrobocon/HackSPi_BuildingInstructions
 
 出典: <https://education.lego.com/en-us/product-resources/spike-prime/downloads/technical-specifications/>
 
+下の値が入っているのは `robot_rehacks_2026.json` です。コードの既定値と `robot_spike.json` には
+古い値が残っているもの（`stall_torque_nm` 0.35 など）があります。
+
 | | データシート | 対応する設定 |
 |---|---|---|
 | カラーセンサ 読み取り距離 | 16mm（色・反射光量とも） | `color_sensor_range_mm` |
 | カラーセンサ 更新周期 | 100 Hz | `color_sensor_update_hz` |
 | 距離センサ 測定範囲 | 50〜2000mm ±20mm | `ultrasonic_min/max_mm`、`ultrasonic_noise_mm`（±20 を 3σ とみて 6.7） |
-| 距離センサ 入射角 | ±35 度 | `ultrasonic_beam_deg` |
+| 距離センサ 入射角 | ±35 度 | `ultrasonic_beam_deg`（ビームの半角）、`ultrasonic_max_incidence_deg`（面への入射角の上限。下記） |
 | 距離センサ 更新周期 | 100 Hz | `ultrasonic_update_hz` |
 | ラージモータ 無負荷 | 175 RPM（7.2V） | `no_load_rpm` |
 | ラージモータ ストール | 25 Ncm | `stall_torque_nm` |
@@ -820,6 +1061,32 @@ git clone https://github.com/ETrobocon/HackSPi_BuildingInstructions
 **更新周期 100Hz は制御周期（4ms = 250Hz）より遅い**ので、走行体プログラムは
 同じ値を 2〜3 回続けて読みます。ライントレースの応答はここに効きます。
 
+### IMU（ジャイロ・加速度）
+
+ハブの IMU も、実機と同じ軸と符号で返します。
+
+- **軸**: ハブの向き（x = 前、y = 左、z = 上）の**右手系**です。
+- **角速度の符号**: 右手系なので、**右に曲がると z（ヨー）が負**になります（上から見て反時計回りが正）。
+  方位（`hub_imu_get_heading`）の増え方とは逆なので注意してください。2026-10 の実機ログで確かめました。
+  （Unity は左手系なので、シミュレータの中で 3 軸とも符号を反転して渡しています。それより前の版は
+  z の符号が実機と逆でした。）
+- **加速度**: 同じ軸の向きで、単位は実機と同じ **mm/s²** です（`hub_imu_get_acceleration` /
+  spikeapi の `IMU::getAcceleration`）。止まっているときは z に重力の反作用（上向き 1G、約 +9,800）が
+  出ます。2026-10 の実機ログでも静止時の z は約 9,910 でした。
+  （UDP のパケットと Unity の中では m/s² で運び、制御プロセスが走行プログラムに渡すときに 1000 倍します。
+  それより前の版は m/s² のまま渡していて、実機の 1000 分の 1 の値になっていました。）
+- **方位**: 実機（spike-rt の `hub_imu_get_heading` = pbio の 3D の方位）と同じく、3 軸のジャイロで
+  姿勢を積み足し、前向きの軸を水平な面に投げ落とした向きで出します。±180 度で折り返さず、
+  回った分だけ増え続けます。止まっている間はジャイロの偏りを測って差し引きます（pbio と同じ）。
+
+| キー | 既定 | 意味 |
+|---|---|---|
+| `gyro_noise_dps` | 0.05 | ジャイロの白色雑音 [deg/s]（3 軸） |
+| `gyro_bias_dps` | 0.02 | ジャイロの偏り [deg/s]。上向きの軸（ヨー）だけに、リセットのたびに ± この範囲の値が乗る |
+| `accel_noise` | 0.02 | 加速度の雑音 [m/s²]（3 軸。走行プログラムからは 1000 倍の mm/s² で約 20 に見える） |
+| `imu_heading_3d` | 1 | 1 で上の 3D の方位。0 で上向きの軸まわりの回転だけを積み足す（以前の作り。車体が傾いたまま曲がると回った量を少なめに数える） |
+| `imu_bias_calibration` | 1 | 1 で止まっている間に偏りを測って差し引く。0 で偏りを入れっぱなし（以前の作り） |
+
 ### アームの爪とボトル
 
 爪 2 本には当たり判定（箱）が付いていて、ボトルを押すのも挟むのも爪で起きます。
@@ -840,9 +1107,15 @@ git clone https://github.com/ETrobocon/HackSPi_BuildingInstructions
 関節で固定しないのは、実機と同じく「バックすれば置いていける」ようにするためです。
 力の上限 `arm_grip_force_n` は
 
-    旋回でボトルに要る力 0.05N ＜ 上限 0.25N ＜ 床の摩擦 0.6N
+    旋回でボトルに要る力 約 0.06N ＜ 上限 0.25N ＜ 床の摩擦 約 0.62N
 
-に置いてあり、走行体が下がるとボトルは床に残って自然に外れます。
+（旋回は 105g のボトルが 2 rad/s で半径 150mm を回るとき、床の摩擦は係数 0.6 として計算。
+自己テストがこの関係を確かめます）に置いてあり、走行体が下がるとボトルは床に残って自然に外れます。
+
+さらに**走行体が下がっている間は、抱える力を `arm_grip_backward_scale`（既定 0.25）倍に弱めます**
+（0.25N → 0.0625N）。実機の爪は、下がるとボトルから外れる向きにしなるためです。前後の速さが
+−0.01 m/s より遅い（後退している）ときだけ効き、前進中・停止中・その場旋回中は 1 倍のままです。
+力の上限と、引き寄せるばね・減衰の両方に掛かります。
 
 | キー | 既定 | 意味 |
 |---|---|---|
@@ -851,6 +1124,7 @@ git clone https://github.com/ETrobocon/HackSPi_BuildingInstructions
 | `arm_grip_force_n` | 0.25 | 抱える力の上限。0 で保持しない（爪の当たり判定だけ） |
 | `arm_grip_catch_mm` | 12.0 | 抱え始める位置（爪先からボトルの軸まで） |
 | `arm_grip_release_mm` | 45.0 | ここまで離れたら放す |
+| `arm_grip_backward_scale` | 0.25 | 走行体が下がっている間、抱える力をこの割合にする（1 で弱めない） |
 
 なお **車体の当たり判定は爪の根元で切ってあります**。`body_length_mm` は
 ゲート通過やガレージの判定に使う「アームを含む全長」なので、そのまま箱にすると
@@ -868,6 +1142,8 @@ python tools/ldraw_to_mesh.py HackSPi.mpd -o course/robot_rehacks_2026.etmesh \
     --model ReHackSM6.ldr --ldraw-lib <LDraw ライブラリ>/ldraw
 cp course/robot_rehacks_2026.etmesh unity/EtroboSim/Assets/StreamingAssets/
 ```
+
+面の表裏が逆に見えるときは `--flip-winding` を付けて作り直してください。
 
 メッシュは body / wheel_l / wheel_r / arm の 4 つに分かれていて、車輪とアームは
 Unity 側で回ります。アームの回転中心も組立図から取った実際の軸位置です。
@@ -903,7 +1179,8 @@ python tools/add_race_setup.py course/etrobo_2026.json -o course/etrobo_2026_L.j
 ぶつけたあとちゃんと落ち着いたかもここで確かめられます。
 
 ```bash
-"$UNITY" -projectPath unity/EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSceneSetup.OpenAndPlay     -etsimCourse etrobo_2026_L_nansyo.json -etsimAutoStart 0 -etsimTruthLog 20
+"$UNITY" -projectPath unity/EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSceneSetup.OpenAndPlay \
+    -etsimCourse etrobo_2026_L_nansyo.json -etsimAutoStart 0 -etsimTruthLog 20
 ```
 
 `-etsimRobot <ファイル>` で走行体パラメータを差し替えられるので、
@@ -922,7 +1199,8 @@ python tools/add_race_setup.py course/etrobo_2026.json -o course/etrobo_2026_L.j
 
 ```bash
 # 1 度刻みで一瞬で測る（数字だけ）
-"$UNITY" -projectPath unity/EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSceneSetup.OpenAndPlay     -etsimCourse etrobo_2026_L_nansyo.json -etsimStart 970.3,1700.8,0 -etsimAutoStart 0 -etsimSonarSweep 1
+"$UNITY" -projectPath unity/EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSceneSetup.OpenAndPlay \
+    -etsimCourse etrobo_2026_L_nansyo.json -etsimStart 970.3,1700.8,0 -etsimAutoStart 0 -etsimSonarSweep 1
 
 # 2 度刻みで 20 秒かけて回す。ビームと当たった点が画面に残る
 … -etsimSonarSweep 2,20
@@ -931,23 +1209,33 @@ python tools/add_race_setup.py course/etrobo_2026.json -o course/etrobo_2026_L.j
 … -etsimSonarSweep 2,20,out/frames
 ```
 
-`[Etsim] 掃引CSV heading_deg,distance_mm` の行に続いて 1 点ずつ出ます。
-距離が `-1` の点は計測できなかった（範囲外・入射角が浅すぎる）ところです。
-`-etsimRikishi X,Y` と組み合わせると、ボトルの置き場所を変えたときに
+秒数を付けない形（`-etsimSonarSweep 1` など）では、ログに
+`[Etsim] 掃引CSV heading_deg,distance_mm` の行に続いて 1 点ずつ出ます。秒数を付けた形は
+画面で見るためのもので、CSV は出ません（開始と終了のログだけ）。
+
+距離が `-1` の点は計測できなかったところです（上限 2000mm より遠い、何にも当たらない、
+入射角が浅すぎて返らない）。最小検出距離（50mm）より近い物は、実機と同じく `50` に張り付きます。
+`-etsimRikishi X,Y`（土俵の中心からのずれ [mm]）と組み合わせると、ボトルの置き場所を変えたときに
 距離がどう変わるかを比べられます。
 
 ### 走行の様子を動画に残す
 
 `-etsimRecord <出力先>[,fps[,秒[,connect[,幅px]]]]` で、走った様子を
-連番 JPG に残せます。4 つ目に `connect` を付けると、制御プロセスが
-接続してから録り始めます。Unity の起動にかかる時間は毎回違うので、
-秒数で待つより接続を待つほうが動き出しを確実に捉えられます。
+連番 JPG（`f_00000.jpg` …）に残せます。既定は 20fps・15 秒・幅 1600px です。
+4 つ目に `connect` を付けると、制御プロセスが接続してから録り始めます。
+Unity の起動にかかる時間は毎回違うので、秒数で待つより接続を待つほうが
+動き出しを確実に捉えられます。
 
 ```bash
-"$UNITY" -projectPath unity/EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSceneSetup.OpenAndPlay     -etsimCourse etrobo_2026_L_nansyo.json -etsimStart 970.3,1700.8,0     -etsimScreenshotFrame 670,1700,0.78,40     -etsimRecord out/frames,30,26,connect,720
+"$UNITY" -projectPath unity/EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSceneSetup.OpenAndPlay \
+    -etsimCourse etrobo_2026_L_nansyo.json -etsimStart 970.3,1700.8,0 \
+    -etsimScreenshotFrame 670,1700,0.78,40 \
+    -etsimRecord out/frames,30,26,connect,720
 ```
 
-画角は `-etsimScreenshotFrame` と共通です。**動画にするなら、あとから
+画角は `-etsimScreenshotFrame` と共通です。書き方は `robot`（走行体に寄る）か
+`X,Y[,距離m[,見下ろし角]]`（コース座標 X,Y [mm] を注視点にして、距離 [m]（既定 1.2）・
+見下ろし角 [度]（既定 25）で見る）です。**動画にするなら、あとから
 切り出して引き伸ばすのではなく、ここで寄せて撮ること。** 引き伸ばすと
 そのぶん絵が甘くなります。
 
@@ -963,14 +1251,32 @@ ffmpeg -framerate 30 -i out/frames/f_%05d.jpg -r 30 -c:v libx264 -pix_fmt yuv420
 
 ```powershell
 # 9 か所ぶん走らせて録る（既定の出力先は record/）
-& .	oolsun_batch.ps1
+& .\tools\run_batch.ps1
 
 # 見出しと結果つきの 1 本にまとめる。タグを並べるとその配置だけ
 python tools/make_video.py record top bot lft rgt -o sumo.mp4
 ```
 
+`run_batch.ps1` は**チームの走行プログラム**を走らせる前提です。既定では、このリポジトリと
+並べて置いた `..\eyes-et2026` を走行プログラムの置き場（`-TeamDir`）にして、
+`controller\bin_eyes\etrobo_app.exe`（`-AppExe`、3 章「自分たちの走行プログラムを動かす」で作るもの）を
+実行します。`ETSIM_BT_CONNECTED=1` と `ETSIM_LOST_TIMEOUT_MS=15000` は自分で立てます。
+主なオプションは次のとおりです。
+
+| オプション | 既定 | 意味 |
+|---|---|---|
+| `-Cases` | 9 か所 | `"tag=X,Y:見出し"` の並び（X,Y は土俵の中心からのずれ [mm]） |
+| `-Only` | なし | このタグのケースだけ撮る |
+| `-OutDir` | `record/` | 出力先 |
+| `-Course` / `-Start` / `-Frame` | `etrobo_2026_L_nansyo.json` / `970.3,1700.8,0` / `670,1700,0.78,40` | コース・開始位置・画角 |
+| `-RunSeconds` / `-RecordSeconds` | 90 / 26 | 1 ケースの走行時間・録画時間 [秒] |
+| `-RecordFps` / `-RecordWidth` | 30 / 720 | 録画のコマ数と幅 |
+| `-SettleSeconds` | 25 | 走行プログラムを止めてから、ボトルが止まるのを待つ時間 [秒]（判定のログを出させるため） |
+| `-UnityExe` | `C:\Program Files\Unity\Hub\Editor\2022.3.41f1\Editor\Unity.exe` | Unity の場所 |
+
 `run_batch.ps1` は出力先に `runs.json`（ケースの一覧）を残し、
-`make_video.py` はそれと真値ログを読んで、配置と成否を焼き込みます。
+`make_video.py` はそれと真値ログを読んで、配置と成否を焼き込みます
+（Pillow・PATH の通った ffmpeg・`C:\Windows\Fonts\BIZ-UDGothicB.ttc` を使います）。
 動きのある区間だけを切り出すので、止まっている絵は落ちます。
 末尾まで動きが続いているケースは「録画が途中で切れているかも」と
 警告を出すので、そのときは `-RecordSeconds` を延ばしてください。
@@ -1002,17 +1308,33 @@ Unity を開いたまま exe を起動し直すだけで走り直せます
 & .\tools\tune_gains.ps1 -BasePowers @(60) -Kps @(0.9) -Kds @(0.08) -Repeat 5
 ```
 
+| オプション | 既定 | 意味 |
+|---|---|---|
+| `-BasePowers` | `@(30,40,50)` | 試す基準出力 |
+| `-Kps` / `-Kds` | `@(0.38,0.6,0.9)` / `@(0.08,0.16)` | 試す Kp / Kd |
+| `-Ki` | 0.03 | Ki（1 つだけ） |
+| `-Target` | 50 | 目標反射光量 |
+| `-Course` | `etrobo_2026_L.json` | コース |
+| `-Repeat` | 1 | 同じ条件を何回走らせるか |
+| `-RunTimeoutSec` | 90 | 1 回の走行の上限 [秒] |
+| `-UnityExe` | `C:\Program Files\Unity\Hub\Editor\2022.3.41f1\Editor\Unity.exe` | Unity の場所 |
+| `-Out` | `tune_gains_result.txt` | 結果の出力先 |
+
+作業用のログは `%TEMP%\etrobo_tune\` に置きます。
+
 ゲインは**再ビルド無しで**環境変数から変えられます（`ETROBO_ON_SIMULATOR` のときだけ有効）。
+サンプルアプリ（`controller/app/etrobo_app.c`）の既定値は次のとおりです。
 
 | 環境変数 | 既定 |
 |---|---|
-| `ETROBO_KP` / `ETROBO_KI` / `ETROBO_KD` | 0.38 / 0.030 / 0.080 |
+| `ETROBO_KP` / `ETROBO_KI` / `ETROBO_KD` | 0.9 / 0.030 / 0.080 |
 | `ETROBO_TARGET` | 50（目標反射光量） |
-| `ETROBO_BASE_POWER` | 30（直進時の出力 %） |
-| `ETROBO_MAX_STEERING` | 25（操作量の上限） |
+| `ETROBO_BASE_POWER` | 40（直進時の出力 %） |
+| `ETROBO_MAX_STEERING` | 40（操作量の上限） |
 
 **`ETROBO_MAX_STEERING` は基準出力と揃えてください。** 上限が基準出力より小さいと
-片輪を止めきれず、急なカーブで曲がりきれません。
+片輪を止めきれず、急なカーブで曲がりきれません。`tune_gains.ps1` は自動で基準出力と
+同じ値にします。
 
 Unity のログに出る次の行で合否を判定しています。
 
@@ -1042,7 +1364,8 @@ Unity のログに出る次の行で合否を判定しています。
 色 (HSV) を見るか、外乱の区間を検出して無視する必要があります。
 
 Unity を立ち上げずに当たりを付けたいときは `tools/mock_sim.py` を使います。
-こちらも同じ規則でゲートを判定し、最後に 1 行でまとめを出します。
+ゲートの向きとチェックポイントの扱いは Unity と同じですが、通過は走行体の中心 1 点で見ます
+（Unity は四隅）。最後に 1 行でまとめを出します。
 
 ```
 [result] goal time=33.36 cp=3/3 pos=330,1121 sim=35.64
@@ -1060,13 +1383,26 @@ Unity は自分のペースで物理を進め、制御プロセスは最新の�
 
 ### LOCKSTEP
 
-制御プロセスが指令を送るたびに Unity が物理を 1 ステップだけ進めます。
-実行するたびに同じ結果になるので、回帰テストや「この変更でタイムが縮んだか」の
-比較に使えます。実時間より速くも遅くもなります。
+制御プロセスが指令を送るたびに Unity が物理を 1 ステップ（2ms）だけ進めます。
+通信の遅れや取りこぼしで結果が変わらないので、回帰テストや「この変更でタイムが縮んだか」の
+比較に向いています。実時間より速くも遅くもなります。
 
-```bash
+ただし**毎回まったく同じ結果にはなりません。** センサの雑音とジャイロの偏りは乱数で作っていて、
+乱数の種を固定していないためです。そろえたいときは、走行体 JSON の `color_sensor_noise`・
+`ultrasonic_noise_mm`・`gyro_noise_dps`・`gyro_bias_dps`・`accel_noise` を 0 にしてください。
+
+```powershell
 .\controller\bin\etrobo_app.exe --lockstep
 ```
+
+- 環境変数 `ETSIM_LOCKSTEP=1` でも同じです。
+- 制御側は指令 1 通ごとに Unity の応答を待ちます。2 秒待っても返らなければ
+  `[etsim] ロックステップの応答が途絶えました` と出して終了します（`ETSIM_LOST_TIMEOUT_MS` とは別）。
+- 制御側が時計を進める幅（`--step-us`、既定 2000µs）は、Unity の 1 ステップ（2ms、
+  `SimBootstrap` の **Fixed Step Seconds**）と揃えたまま使ってください。変えると両者の時間がずれます。
+- Unity は一度 LOCKSTEP に入ると、再生し直すまで LOCKSTEP のままです。後から FREERUN の
+  制御プロセスをつなぐと、指令 1 通ごとに 1 ステップしか進まない動きになるので、
+  モードを変えるときは Unity を再生し直してください。
 
 ---
 
@@ -1076,7 +1412,7 @@ Unity は自分のペースで物理を進め、制御プロセスは最新の�
 
 C 側と C# 側は「同じバイト列」でしか合意していません。どちらかを変更したら必ず両方直します。
 
-```bash
+```powershell
 cd controller
 .\build.ps1
 .\bin\protocol_check.exe
@@ -1084,14 +1420,25 @@ cd controller
 
 ### Unity 側の自己テスト
 
-コース JSON の解釈、円弧・ベジエの折れ線化、カラーセンサが読む色、
-計測ゲートの判定、パケットのバイト配置を再生なしで検証します。
+再生せずに、次の 15 項目を検証します。
+
+- 版、パケットのバイト配置、円弧の折れ線化、コース定義の読み込み、カラーセンサが読む色、計測ゲート
+- 超音波センサ（ビームと入射角の関係を含む）、走行体パラメータ（`robot_spike.json` と `robot_rehacks_2026.json`）、
+  アームの爪（保持の強さ、後退中に弱めること）
+- 難所の配置・配置の読み取り・成立判定、ガレージ
+- 公式コース（2026 L）の読み込み、表示テクスチャと幾何の一致
+
+ベジエ曲線だけを確かめる項目はありません。公式コース（ベジエを多く含む）の読み込みと
+テクスチャの照合を通して、間接的に確かめています。
 
 エディタのメニュー **ETロボコン → 自己テストを実行**、またはコマンドラインから:
 
-```bash
-"C:\Program Files\Unity\Hub\Editor\2022.3.41f1\Editor\Unity.exe" -batchmode -nographics -projectPath unity\EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSelfTest.RunFromCommandLine -logFile selftest.log
+```powershell
+& "C:\Program Files\Unity\Hub\Editor\2022.3.41f1\Editor\Unity.exe" -batchmode -nographics -projectPath unity\EtroboSim -executeMethod Etrobo.Sim.EditorTools.SimSelfTest.RunFromCommandLine -logFile selftest.log
 ```
+
+コマンドラインでは、全部通れば終了コード 0、1 つでも失敗すれば 1 で終わります
+（自分で Unity を終了するので `-quit` は要りません）。
 
 ---
 
@@ -1099,32 +1446,58 @@ cd controller
 
 ```
 EtroboUnitySim/
-├─ protocol/etsim_protocol.h      ← C と C# が共有する唯一の仕様
+├─ protocol/
+│   ├─ etsim_protocol.h            ← C と C# が共有する唯一の仕様
+│   └─ etsim_ports.h               ポートの既定の割り当て（C 側とサンプルアプリで共有）
+├─ docs/セットアップ手順.pdf        新しい PC へ移すときの手順
 ├─ controller/                     制御プロセス (PC 上で動く走行プログラム)
+│   ├─ build.ps1                   ビルド（出力は bin/）
+│   ├─ CMakeLists.txt              -DETROBO_APP=sample / eyes2026 で走行プログラムを選ぶ
 │   ├─ include/spike/              SPIKE-RT 互換ヘッダ
+│   ├─ include/libcpp/             公式の spikeapi (C++) のヘッダ
+│   ├─ include/pbio/ serial/ syssvc/  SPIKE-RT のそのほかのヘッダ
+│   ├─ include/msvc/               MSVC に無いヘッダの代わり（unistd.h など）
+│   ├─ include/spikeapi.h          上流に合わせた空のヘッダ（各クラスは Motor.h などを直接読む）
 │   ├─ include/kernel.h            TOPPERS/ASP3 の shim
 │   ├─ include/etsim/              シミュレータ接続ランタイム
-│   ├─ src/etsim_device.c          ★ SPIKE-RT API の実装。API 変更時はここだけ直す
+│   ├─ src/main.c                  起動（引数の解釈・登録・main_task の呼び出し）
+│   ├─ src/etsim_device.c          ★ SPIKE-RT C API の実装。API 変更時はここを直す
+│   ├─ src/etsim_serial.c          シリアル（Bluetooth の代わり）
 │   ├─ src/etsim_runtime.c         UDP 通信・時間進行
+│   ├─ src/etsim_platform.c        スレッド・時計など OS の違いの吸収
 │   ├─ src/asp3_shim.c             タスク・周期ハンドラ・セマフォ
+│   ├─ src/libcpp/                 spikeapi のうちヘッダに実装が無い分
 │   ├─ app/etrobo_app.c            ★ 走行プログラム（差し替える）
+│   ├─ apps/eyes2026/              チームの走行プログラム用の app.cfg の代わり
 │   └─ tests/protocol_check.c      パケット配置の検証
-├─ course/
+├─ course/                         （実行時は StreamingAssets 側を優先して読む）
 │   ├─ README.md                   コース定義の書式
-│   ├─ etrobo_2026_L.json          2026 公式競技コース L 側（既定）
-│   ├─ etrobo_2026_R.json          2026 公式競技コース R 側
+│   ├─ etrobo_2026.json            公式 PDF から変換しただけのもの（L/R の元）
+│   ├─ etrobo_2026_L.json          2026 公式競技コース L 側（既定。難所なし）
+│   ├─ etrobo_2026_R.json          2026 公式競技コース R 側（難所なし）
+│   ├─ etrobo_2026_L_nansyo.json   L 側 + 難所（ボトル・ゲート）
+│   ├─ etrobo_2026_R_nansyo.json   R 側 + 難所
 │   ├─ practice_oval.json          立ち上げ確認用の単純な周回コース
 │   ├─ etrobo_practice_full.json   難所つきの練習コース（寸法は暫定）
-│   └─ robot_spike.json            走行体のパラメータ
+│   ├─ robot_rehacks_2026.json     走行体のパラメータ（既定。Re-HackS）
+│   ├─ robot_rehacks_2026.etmesh   走行体の見た目のメッシュ（LDraw から生成）
+│   └─ robot_spike.json            以前の汎用の走行体パラメータ（自己テスト用）
 ├─ tools/
 │   ├─ pdf_to_course.py            公式コース図 PDF → コース定義（推奨）
 │   ├─ svg_to_course.py            SVG → コース定義
 │   ├─ add_race_setup.py           スタート姿勢と計測ゲートを足す
+│   ├─ add_nansyo.py               難所（ボトル・ゲート）を置く
 │   ├─ preview_course.py           コース定義 → PNG（Unity なしで確認）
-│   └─ mock_sim.py                 Unity 不要のヘッドレス版シミュレータ
+│   ├─ ldraw_to_mesh.py            LDraw の組立図 → 走行体の見た目のメッシュ
+│   ├─ mock_sim.py                 Unity 不要のヘッドレス版シミュレータ
+│   ├─ run_batch.ps1               条件を変えて何本も走らせて録画する
+│   ├─ make_video.py               録画を見出しと結果つきの 1 本の動画にまとめる
+│   ├─ tune_gains.ps1              ゲインを変えて繰り返し走らせる
+│   └─ make_setup_pdf.py           docs/セットアップ手順.pdf を作る
 └─ unity/EtroboSim/                Unity プロジェクト
     └─ Assets/
         ├─ Scenes/SimMain.unity    SimBootstrap を 1 個置いただけのシーン
+        ├─ StreamingAssets/        実行時に読むコース・走行体の JSON と .etmesh（course/ から写す）
         ├─ Editor/                 メニュー・自己テスト
         └─ Scripts/
             ├─ Course/             コース JSON の解釈・幾何・色サンプリング・生成
@@ -1206,13 +1579,17 @@ Windows 側のウイルス対策を触れない場合、制御プロセスだけ
 ```bash
 cd controller
 cmake -S . -B build && cmake --build build
-ETSIM_HOST=<Windows 側の IP> ./bin/etrobo_app
+./bin/etrobo_app --host <Windows 側の IP>      # ETSIM_HOST=<Windows 側の IP> でも同じ
 ```
 
-Unity は Windows 側で動かしたまま、`--host` に Windows のアドレスを渡します。
-WSL2 から Windows の localhost へは既定では届かないので、
-`.wslconfig` でミラーモード (`networkingMode=mirrored`) にするか、
-`/etc/resolv.conf` に載っているホスト IP を使ってください。
+Unity は Windows 側で動かしたまま、`--host`（または環境変数 `ETSIM_HOST`）に Windows の
+アドレスを渡します。WSL2 から Windows の localhost へは既定では届かないので、次のどちらかにします。
+
+- **ミラーモード**: `.wslconfig` で `networkingMode=mirrored` にします。この場合は既定の
+  127.0.0.1 のままつながるので、`--host` は要りません。
+- **NAT モード（既定）**: `/etc/resolv.conf` に載っているホスト IP を `--host` に渡します。
+  このとき Unity 側は、`SimBootstrap` の **Allow Remote Controller** を有効にしてください。
+  既定ではループバック（127.0.0.1）でしか待ち受けないので、WSL からの通信を受け取りません。
 
 ### Unity 側が「待機中」のまま
 
@@ -1223,9 +1600,16 @@ WSL2 から Windows の localhost へは既定では届かないので、
 
 ### 走行体がその場で回る
 
-左右モータの取り付け向きが合っていません。
-`course/robot_spike.json` の `left_motor_mirrored` と、走行プログラムの
-`pup_motor_setup()` の方向指定のどちらかを反転させてください（詳細は 5 章）。
+原因は 2 つ考えられます。
+
+1. **左右モータの取り付け向きが合っていない。** 使っている走行体 JSON（既定
+   `robot_rehacks_2026.json`）の `left_motor_mirrored` と、走行プログラムの
+   `pup_motor_setup()` の方向指定のどちらかを反転させてください（詳細は 5 章）。
+   JSON を直したら StreamingAssets へ写すのを忘れずに（メニュー「ETロボコン/コース定義を
+   StreamingAssets へ同期」）。
+2. **ポートの割り当てが食い違っている。** アームモータを左輪として回すと、その場で回るだけに
+   なります。制御プロセスが起動時に出すポートの割り当てと、環境変数 `ETSIM_PORT_*`、
+   走行プログラムの `pup_motor_get_device()` のポートを確かめてください（3 章「ポート割り当て」）。
 
 ### 難所（ボトル・ゲート）が出ない
 
@@ -1244,8 +1628,60 @@ WSL2 から Windows の localhost へは既定では届かないので、
   緑の反射光量は約 48 でライン縁の値に近いため、反射光量だけを見る制御では
   「白帯を外れたこと」に気づけません。実機と同じ性質なので、そのまま再現しています。
 - 公式コースの装飾（ロゴ・ドット格子など）も面として取り込んでいます。
-  面積 400mm² 未満の要素は除外しているので、原図と完全に同じ絵ではありません。
-- フォースセンサは模擬していません（常に 0）。
-- 走行体の見た目は寸法どおりのプリミティブです。LEGO パーツの外観は再現していません。
-- シミュレータの物理は実機と完全には一致しません。`course/robot_spike.json` を
+  図面上で外接矩形の面積が 0.5mm² 未満の塗り（`--fill-min-area 0.5`、実寸でおよそ 2mm²）は
+  除外しているので、原図と完全に同じ絵ではありません。
+- フォースセンサは押した／離したの 2 値だけです（押している間 2N、ほかは 0）。力の大きさは模擬していません。
+- センサの雑音とジャイロの偏りは乱数で、種を固定していないので、LOCKSTEP でも走るたびに少し変わります（6 章）。
+- 走行体の見た目は LDraw の組立図から作ったメッシュです（`visual_mesh`）。見た目だけで、
+  物理とセンサは走行体 JSON の寸法から作った当たり判定で計算しています。`visual_mesh` が無い
+  走行体 JSON では箱で描きます。
+- シミュレータの物理は実機と完全には一致しません。走行体 JSON（既定 `robot_rehacks_2026.json`）を
   実測値へ寄せたうえで、**最終確認は必ず実機で**行ってください。
+
+---
+
+## 付録: 走行体 JSON のキー
+
+`RobotSpec.FromJson`（`unity/EtroboSim/Assets/Scripts/Vehicle/RobotSpec.cs`）が読むキーの全部です。
+「既定」はキーを書かなかったときのコードの値、「Re-HackS」は `robot_rehacks_2026.json` の値です
+（— は JSON に書いていない＝既定のまま）。`_` で始まるキーは説明書きで、読みません。
+
+| キー | 既定 | Re-HackS | 意味 |
+|---|---|---|---|
+| `wheel_diameter_mm` / `wheel_width_mm` | 56 / 14 | 57.0 / 14.0 | 車輪の直径・幅 [mm] |
+| `tread_mm` | 120 | 112.0 | 左右の車輪の中心間 [mm] |
+| `body_length_mm` / `body_width_mm` / `body_height_mm` | 180 / 110 / 90 | 205.6 / 136.0 / 159.6 | 外形 [mm]。全長はアームを含む（ゲート・ガレージの判定にも使う） |
+| `body_offset_x_mm` | -20 | -3.2 | 車軸中心から見た本体中心 [mm]（+ が前） |
+| `mass_kg` | 0.65 | 0.64 | 質量 [kg]（Re-HackS は推定値） |
+| `center_of_mass_x_mm` / `center_of_mass_height_mm` | -15 / 45 | -10.0 / 65.0 | 重心 [mm]（車軸から前方 / 床から） |
+| `caster_offset_x_mm` / `caster_radius_mm` / `caster_friction` | -75 / 11 / 0.06 | -86.4 / 11.2 / 0.06 | キャスタの位置・半径・摩擦 |
+| `no_load_rpm` / `stall_torque_nm` | 175 / 0.35 | 175.0 / 0.25 | 出力 100% の無負荷回転数 [rpm]・停動トルク [N·m] |
+| `wheel_inertia` | 2.0e-4 | 0.0002 | 車輪と減速後のロータの等価慣性 [kg·m²] |
+| `viscous_damping` | 1.2e-4 | 0.00012 | 粘性摩擦 [N·m/(rad/s)] |
+| `coulomb_friction_nm` | 2.0e-3 | 0.002 | クーロン摩擦 [N·m]。無指令時に惰行が止まる強さ |
+| `brake_damping` | 6.0e-3 | 0.006 | ブレーキ時の追加の粘性 [N·m/(rad/s)] |
+| `deadband_percent` | 3 | 3.0 | 出力の不感帯 [%]。これ以下の指令では回らない |
+| `left_motor_mirrored` / `right_motor_mirrored` / `arm_motor_mirrored` | true / false / false | true / false / true | モータが鏡像に付いているか（true だとモータ軸の正回転が後退・下げる向き） |
+| `arm_gap_mm` / `arm_prong_thickness_mm` | 61.0 / 8.0 | — | 爪の内側の間隔・爪の厚み（5 章「アームの爪とボトル」） |
+| `color_sensor_on_arm` | false | true | カラーセンサをアームの回転に追従させる |
+| `arm_gear_ratio` | 1.0 | 1.4 | アームの減速比（モータ 1 回転でアームが 1/比 回転） |
+| `arm_min_deg` / `arm_max_deg` | 制限なし | 0 / 121 | アームの可動範囲 [度] |
+| `arm_grip_force_n` / `arm_grip_catch_mm` / `arm_grip_release_mm` | 0.25 / 12 / 45 | — | ボトルを抱える力の上限・抱え始める位置・放す位置 |
+| `arm_grip_backward_scale` | 0.25 | — | 後退中に抱える力に掛ける割合 |
+| `traction_friction` / `lateral_friction` | 0.85 / 1.10 | 0.85 / 1.1 | タイヤの前後・横方向の摩擦係数 |
+| `slip_stiffness` | 220 | 220.0 | すべり速度に対する駆動力の立ち上がり [N/(m/s)]（5 章の注意） |
+| `rolling_resistance` | 0.015 | 0.015 | 転がり抵抗係数 |
+| `color_sensor_x_mm` / `color_sensor_y_mm` / `color_sensor_height_mm` | 95 / 0 / 10 | 40.0 / 0.0 / 8.4 | カラーセンサの位置 [mm]（車軸から前方・左右・床から） |
+| `color_sensor_spot_mm` | 12 | 12.0 | 反射光量が黒→白へ変わる幅 [mm] |
+| `color_sensor_range_mm` / `color_sensor_update_hz` | 16 / 100 | 16.0 / 100.0 | 読み取り距離 [mm]・更新周期 [Hz] |
+| `color_sensor_noise` / `color_sensor_time_constant` | 0.6 / 0.004 | 0.6 / 0.004 | 反射光量の雑音・応答の時定数 [s] |
+| `reflection_black` / `reflection_white` | 6 / 94 | 6.0 / 94.0 | 黒・白の反射光量 |
+| `ultrasonic_x_mm` / `ultrasonic_height_mm` | 90 / 60 | 17.6 / 148.0 | 超音波センサの位置 [mm]（車軸から前方・床から） |
+| `ultrasonic_min_mm` / `ultrasonic_max_mm` | 50 / 2000 | 50.0 / 2000.0 | 測定範囲 [mm] |
+| `ultrasonic_beam_deg` / `ultrasonic_max_incidence_deg` | 35 / 35 | 35.0 / 35.0 | ビームの半角・面への入射角の上限 [度] |
+| `ultrasonic_noise_mm` / `ultrasonic_update_hz` | 6.7 / 100 | 6.7 / 100.0 | 雑音 [mm]・更新周期 [Hz] |
+| `encoder_step_deg` / `encoder_slack_deg` / `encoder_update_hz` | 1 / 3 / 100 | 1.0 / 3.0 / 100.0 | 回転センサの分解能 [度]・遊び [度]・更新周期 [Hz] |
+| `gyro_noise_dps` / `gyro_bias_dps` / `accel_noise` | 0.05 / 0.02 / 0.02 | 0.05 / 0.02 / 0.02 | IMU の雑音と偏り（5 章「IMU」） |
+| `imu_heading_3d` / `imu_bias_calibration` | 1 / 1 | — | 方位の出し方・偏りの補正（5 章「IMU」） |
+| `battery_mv` | 8000 | 8000 | 電池の電圧 [mV]（`hub_battery_get_voltage` が返す値） |
+| `visual_mesh` | 空 | `robot_rehacks_2026.etmesh` | 見た目のメッシュ。空なら箱で描く |

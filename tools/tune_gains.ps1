@@ -55,6 +55,7 @@ Write-Host "Unity を起動しています..."
 Start-Process -FilePath $UnityExe -ArgumentList @(
     "-projectPath", (Join-Path $root "unity\EtroboSim"),
     "-executeMethod", "Etrobo.Sim.EditorTools.SimSceneSetup.OpenAndPlay",
+    "-etsimCourse", $Course,
     "-etsimAutoStart", "2",
     "-logFile", $ulog) | Out-Null
 

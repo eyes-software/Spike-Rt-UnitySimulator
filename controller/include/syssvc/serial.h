@@ -2,7 +2,8 @@
  * syssvc/serial.h
  *
  * シリアルインタフェースドライバの API。走行体のログ出力が使う。
- * シミュレータでは、書き込まれた内容を標準出力と etsim_serial.log へ流す。
+ * シミュレータでは、書き込まれた内容を標準出力へ流す（環境変数 ETSIM_SERIAL_LOG を
+ * 指定すればファイルにも書く）。
  * 実機の Bluetooth と違って詰まらないので、送信は必ず成功する。
  */
 #ifndef ETSIM_SYSSVC_SERIAL_H

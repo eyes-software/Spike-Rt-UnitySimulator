@@ -57,13 +57,13 @@ namespace Etrobo.Sim
                 switch (CurrentMode)
                 {
                     case Mode.Orbit:
-                        return "Tab:視点  右/中ドラッグ:回転  Shift+ドラッグ or 中ドラッグ:平行移動  ホイール:ズーム  F:走行体に注目  G:全体";
+                        return "Tab:視点  右ドラッグ:回転  中ドラッグ or Shift+右ドラッグ:平行移動  ホイール:ズーム  F:走行体に注目  G:全体";
                     case Mode.Chase:
                         return "Tab:視点  右ドラッグ:回り込み  ホイール:距離";
                     case Mode.Onboard:
                         return "Tab:視点  右ドラッグ:首振り";
                     default:
-                        return "Tab:視点  右ドラッグ:向き  WASD:移動  Q/E:上下  Shift:高速";
+                        return "Tab:視点  右ドラッグ:向き  WASD:移動  Q/E:上下  左Shift:4倍速";
                 }
             }
         }

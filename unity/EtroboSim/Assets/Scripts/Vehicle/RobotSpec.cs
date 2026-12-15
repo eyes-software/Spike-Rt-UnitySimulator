@@ -6,7 +6,8 @@ namespace Etrobo.Sim
     /// <summary>
     /// SPIKE 走行体の寸法・特性。すべて実測値に差し替える前提のパラメータ群で、
     /// ここを合わせ込むほどシミュレータのチューニング結果が実機で再現する。
-    /// StreamingAssets/robot_spike.json があればそれで上書きされる。
+    /// SimBootstrap の Robot Spec File（既定 robot_rehacks_2026.json、起動引数 -etsimRobot でも指定可）が
+    /// あればそれで上書きされる。ファイルは StreamingAssets を course/ より優先して探す。
     /// </summary>
     [Serializable]
     public sealed class RobotSpec

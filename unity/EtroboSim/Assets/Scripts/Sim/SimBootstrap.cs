@@ -133,7 +133,7 @@ namespace Etrobo.Sim
         /// <summary>
         /// 開始姿勢をコマンドラインから差し替える。
         ///   -etsimStart 1200,800        （方位はコースの既定のまま）
-        ///   -etsimStart 1200,800,90     （方位も指定。0 が +y 向き）
+        ///   -etsimStart 1200,800,90     （方位も指定。コース座標で 0 が +x 向き、90 が +y 向き）
         /// 難所の手前だけを繰り返し試すときに使う。
         /// </summary>
         void ApplyStartCommandLine()
@@ -260,7 +260,7 @@ namespace Etrobo.Sim
         }
 
         /// <summary>
-        /// コマンドラインで指定されたら、起動後に画面を撮って終了する。
+        /// コマンドラインで指定されたら、起動後に画面を撮る（撮った後も再生は続け、終了はしない）。
         ///   Unity.exe ... -etsimScreenshot out.png [-etsimScreenshotDelay 2]
         /// 見え方の確認を目視の報告だけに頼らずに済ませるため。
         /// </summary>

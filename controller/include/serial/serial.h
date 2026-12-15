@@ -3,7 +3,7 @@
  *
  * TOPPERS のシリアルインタフェースドライバのうち、走行体が使う分だけ。
  * 実機では Bluetooth のシリアルポートに出るログが、
- * シミュレータでは標準出力とファイルへ流れる。
+ * シミュレータでは標準出力へ流れる（ETSIM_SERIAL_LOG を指定すればファイルにも）。
  */
 #ifndef ETSIM_SERIAL_H
 #define ETSIM_SERIAL_H

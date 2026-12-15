@@ -97,12 +97,13 @@ typedef struct {
     uint8_t  _pad2[2];         /*  50 */
     float    force_newton;     /*  52 */
 
-    /* ハブ IMU (yaw は反時計回り正、走行体前方 = +X ローカル) */
+    /* ハブ IMU (yaw は右回り＝上から見て時計回りが正で hub_imu_get_heading と同じ。
+     * gyro_dps はハブの右手系 x=前・y=左・z=上 で、z は反時計回りが正＝yaw の増え方と逆) */
     float    yaw_deg;          /*  56 */
     float    pitch_deg;        /*  60 */
     float    roll_deg;         /*  64 */
     float    gyro_dps[3];      /*  68 : x,y,z 角速度 [deg/s] */
-    float    accel_mss[3];     /*  80 : x,y,z 加速度 [m/s^2] */
+    float    accel_mss[3];     /*  80 : x,y,z 加速度 [m/s^2]（hub_imu_get_acceleration は mm/s^2 に直して返す） */
 
     /* モータ : [0]=左 [1]=右 [2]=アーム */
     int32_t  motor_count[3];   /*  92 : 積算回転角 [deg] */

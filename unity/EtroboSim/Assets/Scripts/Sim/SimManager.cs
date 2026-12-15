@@ -10,7 +10,8 @@ namespace Etrobo.Sim
     ///
     /// 動作モードは 2 つ。
     ///   FREERUN  : Unity の FixedUpdate で自走する。実機に近い非同期動作。
-    ///   LOCKSTEP : 指令が届いたときだけ物理を 1 ステップ進める。完全に再現可能。
+    ///   LOCKSTEP : 指令が届いたときだけ物理を 1 ステップ進める。通信のタイミングには左右されないが、
+    ///              センサの雑音・ジャイロの偏りは乱数（種を固定しない）なので、走るたびに少し変わる。
     /// 制御プロセスが ETSIM_AFLAG_LOCKSTEP を立てると自動で切り替わる。
     /// </summary>
     public sealed class SimManager : MonoBehaviour

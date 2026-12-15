@@ -7,11 +7,13 @@ pdf_to_course.py が作るのは「面と線」だけで、どこから走り出
 図面からは決まらない。ここでは本線のパスを 1 本選び、その上の指定した点を
 スタート／ゴールとして、途中に等間隔のチェックポイントを置く。
 
-ゲートは本線に直交する線分として作る。走行体の中心が横切ると反応する。
+ゲートは本線に直交する線分として作る。走行体の外形の四隅のどれかが、決められた向きに
+横切ると反応する（シミュレータの判定。dir は本線の進行方向＝from -> to の右手法線）。
 
 使い方:
     python tools/add_race_setup.py course/etrobo_2026.json -o course/etrobo_2026_L.json \\
-        --line-id line_12_0 --start-at 3427 --goal-near 321 1122 --heading -90
+        --line-id line_12_0 --start-near 2520 3427 --goal-near 321 1122 --edge left \\
+        --sensor-offset 40
 """
 
 from __future__ import annotations

@@ -71,7 +71,7 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host "  この制御プロセスは署名なしで UDP ソケットを開くため、"
     Write-Host "  ヒューリスティック検知の対象になりやすいです。"
     Write-Host "  次のフォルダを除外に登録してください:"
-    Write-Host "    $rootin" -ForegroundColor Cyan
+    Write-Host "    $root\bin" -ForegroundColor Cyan
     throw "ビルドに失敗しました"
 }
 
